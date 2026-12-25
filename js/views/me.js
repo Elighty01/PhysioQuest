@@ -1,0 +1,554 @@
+import { h, icon, btn, chip, face, AV, toast, ask, sheet, S as T, plate, shuffle } from '../ui.js';
+import { S, save, rank, streak, done, BADGES, today, due, gradeCard, exportData, importData, resetAll, RANKS } from '../store.js';
+import { MODULES, loadModule, findQ } from '../content.js';
+import { head } from '../main.js';
+import { onClaude } from '../net.js';
+import * as snd from '../sound.js';
+export async function view(r) {
+  return r.v === 'cards' ? cards() : r.v === 'about' ? about() : me();
+}
+function me() {
+  const box = h('div.pad.stack', { style: { gap: '34px' } }),
+    draw = () => {
+      const k = rank(),
+        st = streak(),
+        d = done(),
+        days = Array.from({ length: 14 }, (_, i) => {
+          const x = new Date();
+          x.setDate(x.getDate() - 13 + i);
+          return [x, S.days[today(x)] || 0];
+        }),
+        mx = Math.max(40, ...days.map(x => x[1]));
+      const name = h('input', {
+        type: 'text',
+        id: 'my-name',
+        maxlength: 24,
+        value: S.name,
+        placeholder: 'Your name',
+        'aria-label': 'Your name',
+        autocomplete: 'nickname',
+      });
+      name.onchange = () => {
+        S.name = name.value.trim();
+        S.nick = !!S.name;
+        save();
+      };
+      box.replaceChildren(
+        h(
+          'div.duo',
+          { style: { 'align-items': 'center', gap: '26px' } },
+          h(
+            'div.stack',
+            h(
+              'div.row',
+              { style: { 'flex-wrap': 'nowrap', gap: '16px' } },
+              face({ a: S.av }, 84),
+              h('div', h('h1', k.name), h('p.muted', k.next ? `${k.to - S.xp} XP to ${k.next}` : 'The highest rank')),
+            ),
+            h('div.bar', { style: { height: '14px', '--w': k.p * 100 + '%' } }, h('i')),
+            name,
+            h(
+              'div.row',
+              { role: 'group', 'aria-label': 'Choose a badge' },
+              AV.map((_, i) =>
+                h(
+                  'button.icon',
+                  {
+                    type: 'button',
+                    'aria-label': `Picture ${i + 1}`,
+                    'aria-pressed': String(S.av === i),
+                    style: { outline: S.av === i ? '3px solid var(--fat)' : '' },
+                    onclick: () => {
+                      S.av = i;
+                      save();
+                      head();
+                      draw();
+                    },
+                  },
+                  face({ a: i }, 38),
+                ),
+              ),
+            ),
+          ),
+          h(
+            'div.reads',
+            { style: { 'grid-template-columns': 'repeat(3,1fr)' } },
+            [
+              [S.xp, 'points'],
+              [`${d}/56`, 'lessons'],
+              [st, st === 1 ? 'day in a row' : 'days in a row'],
+              [Object.values(S.quiz).filter(q => q.best >= 0.8).length, 'quizzes over 80%'],
+              [Object.keys(S.labs).filter(x => !x.includes(':')).length, 'labs opened'],
+              [Object.keys(S.badges).length, 'badges'],
+            ].map(([a, b]) => h('div', h('b', { style: { 'font-size': '34px' } }, a), h('span', b))),
+          ),
+        ),
+        h(
+          'section.stack',
+          h('h2', 'The last two weeks'),
+          h(
+            'div',
+            {
+              role: 'img',
+              'aria-label': 'Points per day',
+              style: {
+                display: 'grid',
+                'grid-template-columns': 'repeat(14,1fr)',
+                gap: '5px',
+                height: '110px',
+                'align-items': 'end',
+                'max-width': '640px',
+              },
+            },
+            days.map(([x, v]) =>
+              h(
+                'div',
+                { title: `${v} XP`, style: { display: 'grid', gap: '5px', 'justify-items': 'center' } },
+                h('i', {
+                  style: {
+                    width: '100%',
+                    height: Math.max(4, (v / mx) * 80) + 'px',
+                    'border-radius': '6px',
+                    background: v ? 'var(--hot)' : '#ffffff22',
+                  },
+                }),
+                h('span', { style: { 'font-size': '13px', color: 'var(--bone2)' } }, 'SMTWTFS'[x.getDay()]),
+              ),
+            ),
+          ),
+        ),
+        h(
+          'section.stack',
+          h('h2', 'Systems'),
+          h(
+            'div',
+            { style: { display: 'grid', gap: '10px 28px', 'grid-template-columns': 'repeat(auto-fit,minmax(min(100%,280px),1fr))' } },
+            MODULES.map(m => {
+              const n = Object.keys(S.lessons).filter(x => x.startsWith(m.id + '/') && S.lessons[x].done).length;
+              return h(
+                'a',
+                { href: '#m-' + m.id, style: { display: 'grid', gap: '5px', 'text-decoration': 'none', padding: '6px 0' } },
+                h('span', { style: { display: 'flex', 'justify-content': 'space-between', 'font-weight': 600 } }, m.title, h('span', `${n}/4`)),
+                h('div.bar', { style: { '--w': n * 25 + '%' } }, h('i')),
+              );
+            }),
+          ),
+        ),
+        h(
+          'section.stack',
+          h('h2', 'Badges'),
+          h(
+            'div',
+            { style: { display: 'grid', gap: '12px', 'grid-template-columns': 'repeat(auto-fill,minmax(150px,1fr))' } },
+            Object.entries(BADGES).map(([id, [n, t]]) =>
+              h(
+                'div',
+                {
+                  style: {
+                    background: S.badges[id] ? 'var(--fat)' : 'var(--drape2)',
+                    color: S.badges[id] ? '#3a2900' : 'var(--bone2)',
+                    'border-radius': '16px',
+                    padding: '14px',
+                    display: 'grid',
+                    gap: '4px',
+                    'align-content': 'start',
+                  },
+                },
+                icon(S.badges[id] ? 'star' : 'cog', 26),
+                h('b', { style: { font: '700 18px/1.1 var(--disp)' } }, n),
+                h('span', { style: { 'font-size': '14.5px', 'line-height': 1.25 } }, t),
+              ),
+            ),
+          ),
+        ),
+        h(
+          'section.stack',
+          h('h2', 'Review and reward'),
+          h(
+            'div.duo.on-teal',
+            h(
+              'a.tile',
+              { href: '#cards' },
+              icon('cards', 32),
+              h('h3', 'Flashcards'),
+              h('p', `${due().length} ready now, ${Object.keys(S.cards).length} in your deck`),
+            ),
+            h(
+              'button.tile',
+              { type: 'button', onclick: certificate },
+              icon('cap', 32),
+              h('h3', 'Certificate'),
+              h('p', d >= 56 ? 'You finished every lesson. Get it.' : `A progress certificate for ${d} lesson${d === 1 ? '' : 's'}`),
+            ),
+          ),
+        ),
+        h(
+          'section.stack',
+          h('h2', 'Preferences'),
+          h(
+            'div.row',
+            chip(
+              'Sounds',
+              S.set.sound,
+              () => {
+                S.set.sound = !S.set.sound;
+                save();
+                draw();
+              },
+              'sound',
+            ),
+            chip(
+              'Hear the heartbeat',
+              !!S.set.beats,
+              () => {
+                S.set.beats = !S.set.beats;
+                save();
+                draw();
+              },
+              'heart',
+            ),
+            chip(
+              'Save data: load 3D only when I ask',
+              S.set.saver,
+              () => {
+                S.set.saver = !S.set.saver;
+                save();
+                draw();
+              },
+              'wifi',
+            ),
+          ),
+          h(
+            'div.row',
+            h('span', { style: { 'font-weight': 600 } }, 'Reading speed'),
+            [
+              [0.8, 'Slow'],
+              [1, 'Normal'],
+              [1.25, 'Fast'],
+            ].map(([v, l]) =>
+              chip(l, S.set.voice === v, () => {
+                S.set.voice = v;
+                save();
+                draw();
+              }),
+            ),
+          ),
+        ),
+        h(
+          'section.stack',
+          h('h2', 'Your data'),
+          h(
+            'p.muted',
+            { style: { 'max-width': '62ch' } },
+            onClaude
+              ? 'Your progress is kept in this browser. When you are signed in on Claude, a private copy follows you to other devices. In a room, people see the name you chose and what you do there. Your best game scores, with that name, are shown to everyone who can open this page.'
+              : 'Your progress is kept only in this browser. Copy a backup to take it to another device. In a room, people see the name you chose and what you do there. Rooms connect browsers directly, so whoever opens a room could also find the internet address of the people who join. Share a room code only with people you know.',
+          ),
+          h(
+            'div.row',
+            btn(
+              'Copy a backup',
+              () =>
+                navigator.clipboard?.writeText(exportData()).then(
+                  () => toast('Backup copied. Paste it somewhere safe.'),
+                  () => toast('Copying was blocked'),
+                ),
+              { icon: 'copy' },
+            ),
+            btn(
+              'Restore',
+              () => {
+                const a = h('textarea', { id: 'restore-text', 'aria-label': 'Backup text', placeholder: 'Paste your backup here' }),
+                  w = sheet(
+                    'Restore progress',
+                    h(
+                      'div.stack',
+                      a,
+                      btn(
+                        'Restore',
+                        () => {
+                          try {
+                            importData(a.value);
+                            w.close();
+                            draw();
+                            head();
+                            toast('Welcome back');
+                          } catch {
+                            toast('That text is not a PhysioQuest backup');
+                          }
+                        },
+                        { kind: 'red' },
+                      ),
+                    ),
+                  );
+              },
+              { kind: 'quiet' },
+            ),
+            btn(
+              'Start over',
+              async () => {
+                if (
+                  await ask(
+                    'Erase everything?',
+                    'Lessons, points, badges and notes on this device will be gone. This cannot be undone.',
+                    'Erase',
+                    'Keep it',
+                  )
+                ) {
+                  resetAll();
+                  draw();
+                  head();
+                }
+              },
+              { kind: 'quiet', icon: 'bin' },
+            ),
+            h('a.btn.quiet', { href: '#about' }, 'Credits and sources'),
+          ),
+        ),
+      );
+    };
+  draw();
+  return { title: 'You', node: box };
+}
+async function certificate() {
+  const n = done(),
+    c = document.createElement('canvas');
+  c.width = 1600;
+  c.height = 1130;
+  const g = c.getContext('2d');
+  g.fillStyle = '#04413f';
+  g.fillRect(0, 0, 1600, 1130);
+  const im = new Image();
+  im.src = 'plates/heart.webp';
+  await im.decode().catch(() => {});
+  if (im.width) {
+    g.globalAlpha = 0.95;
+    g.drawImage(im, 0, 0, im.width, im.height, 760, 90, 1120, 840);
+    g.globalAlpha = 1;
+    const q = g.createLinearGradient(760, 0, 1120, 0);
+    q.addColorStop(0, '#04413f');
+    q.addColorStop(1, 'rgba(4,65,63,0)');
+    g.fillStyle = q;
+    g.fillRect(740, 0, 400, 1130);
+    const q2 = g.createLinearGradient(0, 780, 0, 960);
+    q2.addColorStop(0, 'rgba(4,65,63,0)');
+    q2.addColorStop(1, '#04413f');
+    g.fillStyle = q2;
+    g.fillRect(740, 780, 860, 350);
+    const q3 = g.createLinearGradient(0, 60, 0, 190);
+    q3.addColorStop(0, '#04413f');
+    q3.addColorStop(1, 'rgba(4,65,63,0)');
+    g.fillStyle = q3;
+    g.fillRect(740, 0, 860, 200);
+  }
+  await document.fonts.ready;
+  g.fillStyle = '#f6f4ec';
+  g.font = '700 40px Gabarito, sans-serif';
+  g.fillText('PhysioQuest', 110, 150);
+  g.font = '800 74px Gabarito, sans-serif';
+  g.fillText(n >= 56 ? 'Certificate of completion' : 'Certificate of progress', 110, 330);
+  g.font = '400 36px Hyper, sans-serif';
+  g.fillText('This is to say that', 110, 430);
+  g.font = '800 92px Gabarito, sans-serif';
+  let s = 92;
+  while (g.measureText(S.name || 'A curious learner').width > 860 && s > 40) {
+    s -= 4;
+    g.font = `800 ${s}px Gabarito, sans-serif`;
+  }
+  g.fillStyle = '#ff7a62';
+  g.fillText(S.name || 'A curious learner', 110, 550);
+  g.fillStyle = '#f6f4ec';
+  g.font = '400 36px Hyper, sans-serif';
+  const L = [
+    n >= 56 ? 'has finished all 56 lessons in human physiology,' : `has finished ${n} of 56 lessons in human physiology,`,
+    `earned ${S.xp} points and reached the rank of ${rank().name}.`,
+  ];
+  L.forEach((t, i) => g.fillText(t, 110, 640 + i * 54));
+  g.fillStyle = '#bcd8d2';
+  g.font = '400 28px Hyper, sans-serif';
+  g.fillText(new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }), 110, 850);
+  g.fillText('A personal learning record. Not an accredited qualification.', 110, 1040);
+  g.strokeStyle = '#ff7a62';
+  g.lineWidth = 6;
+  g.lineJoin = 'round';
+  g.beginPath();
+  'M110 930 H420 l24 -34 l24 34 h40 l22 60 l36 -190 l40 230 l26 -84 l16 24 H1490'.replace(/([MHlh])\s*(-?\d+)(?:\s+(-?\d+))?/g, (_, k, a, b) => {
+    a = +a;
+    b = +b;
+    if (k === 'M') {
+      g.moveTo(a, b);
+      certificate.p = [a, b];
+    } else {
+      const p = certificate.p;
+      if (k === 'H') p[0] = a;
+      if (k === 'h') p[0] += a;
+      if (k === 'l') {
+        p[0] += a;
+        p[1] += b;
+      }
+      g.lineTo(...p);
+    }
+    return '';
+  });
+  g.stroke();
+  const url = c.toDataURL('image/png'),
+    w = sheet(
+      'Your certificate',
+      h(
+        'div.stack',
+        h('img', { src: url, alt: `Certificate for ${S.name || 'a curious learner'}: ${n} of 56 lessons`, style: { 'border-radius': '12px' } }),
+        h(
+          'div.row',
+          btn(
+            'Save the picture',
+            async () => {
+              const b = await new Promise(r => c.toBlob(r, 'image/png')),
+                name = 'PhysioQuest certificate.png';
+              if (!window.claude) {
+                const a = h('a', { href: URL.createObjectURL(b), download: name });
+                document.body.append(a);
+                a.click();
+                a.remove();
+                return;
+              }
+              const d = await window.claude.use('downloads').catch(() => null);
+              try {
+                if (!d) throw { code: 'unavailable' };
+                await d.save({ filename: name, data: b });
+                toast('Saved');
+              } catch (e) {
+                if (e?.code !== 'declined') toast('Press and hold the picture to save it');
+              }
+            },
+            { kind: 'red' },
+          ),
+        ),
+      ),
+      { wide: true },
+    );
+}
+async function cards() {
+  const box = h('div.stack', { style: { gap: '20px' } }),
+    node = h(
+      'div.pad',
+      { style: { 'max-width': '720px' } },
+      h('div.stack', h('a', { href: '#me' }, 'Back to your page'), h('h1', 'Flashcards'), box),
+    );
+  let ids = shuffle(due()),
+    n = 0;
+  const next = async () => {
+    if (!ids.length) {
+      box.replaceChildren(
+        h('h2', n ? `${n} card${n > 1 ? 's' : ''} reviewed` : 'Nothing is due'),
+        h(
+          'p',
+          Object.keys(S.cards).length
+            ? 'Cards come back after 1, 3, 7, 16 and 35 days, just before you would forget them.'
+            : 'Finish a lesson and its questions become cards here.',
+        ),
+        h('a.btn.red', { href: '#learn' }, 'Go to the lessons'),
+      );
+      return;
+    }
+    const id = ids.pop(),
+      q = await findQ(id).catch(() => null);
+    if (!q) {
+      delete S.cards[id];
+      save();
+      return next();
+    }
+    const ans = q.kind === 'choice' ? q.right : q.kind === 'tf' ? (q.ans ? 'True' : 'False') : `${q.ans} ${q.unit || ''}`,
+      back = h('div');
+    const show = btn(
+      'Show the answer',
+      () => {
+        show.remove();
+        back.replaceChildren(
+          h('div.box', T(ans, 'h2'), T(q.why, 'p')),
+          h(
+            'div.row',
+            { style: { 'margin-top': '14px' } },
+            btn('Not yet', () => {
+              gradeCard(id, false);
+              n++;
+              snd.tick();
+              next();
+            }),
+            btn(
+              'I knew it',
+              () => {
+                gradeCard(id, true);
+                n++;
+                snd.good();
+                next();
+              },
+              { kind: 'red', icon: 'check' },
+            ),
+          ),
+        );
+      },
+      { kind: 'red' },
+    );
+    box.replaceChildren(
+      h('p.muted', `${ids.length + 1} to go, ${MODULES.find(m => m.id === q.mod).title}`),
+      T(q.kind === 'tf' ? 'True or false? ' + q.q : q.q, 'h2'),
+      show,
+      back,
+    );
+    show.focus({ preventScroll: true });
+  };
+  next();
+  return { title: 'Flashcards', cls: 'paper', node };
+}
+function about() {
+  return {
+    title: 'Credits',
+    cls: 'paper',
+    node: h(
+      'div.pad.stack',
+      { style: { 'max-width': '820px', gap: '24px' } },
+      h('h1', 'Credits and sources'),
+      h(
+        'section.stack',
+        h('h2', 'The anatomy'),
+        h(
+          'p',
+          'The large organs, vessels and skin are adapted from the HuBMAP CCF 3D Reference Object Library (Human Reference Atlas), by Kristen Browne, Heidi Schlehlein, Bruce W. Herr II, Ellen Quardokus, Andreas Bueckle and Katy Börner, built from the Visible Human Project of the U.S. National Library of Medicine. The brain is based on the Allen Human Reference Atlas – 3D, 2020 (Ding et al., 2016). Licence: ',
+          h('a', { href: 'https://creativecommons.org/licenses/by/4.0/' }, 'CC BY 4.0'),
+          '.',
+        ),
+        h(
+          'p',
+          'Changes made for this course: parts were joined, simplified, cut open, recoloured and shaded in Blender, and the figure was smoothed. The stomach, gullet, gallbladder, thyroid, adrenal glands, diaphragm, iliac and limb vessels, nerves and the conduction system were added by hand and are approximate. The makers of the atlas have not endorsed this app.',
+        ),
+        h('p', h('a', { href: 'https://humanatlas.io/3d-reference-library' }, 'Human Reference Atlas, 3D library')),
+      ),
+      h(
+        'section.stack',
+        h('h2', 'Made for this course'),
+        h(
+          'p',
+          'Neuron, synapse, membrane, sarcomere, muscle, nephron, alveoli, villi, artery, cell, ear, skin, pituitary and egg were modelled in Blender. They are teaching models: colours and sizes are chosen for clarity, and scale is not true. Blue stands for low oxygen; real venous blood is dark red.',
+        ),
+      ),
+      h(
+        'section.stack',
+        h('h2', 'The science'),
+        h(
+          'p',
+          'The lessons were written with the help of AI from standard textbook physiology, with typical values for healthy adults. Ranges differ between books, laboratories and countries. Check numbers that matter with your own course material or tutor. The simulations are simplified on purpose: the nerve uses the Hodgkin–Huxley equations of 1952, saturation uses Severinghaus’ formula, and the whole-body model is a small set of linked equations.',
+        ),
+        h('p', h('b', 'This is for learning. It is not medical advice, and must not be used to diagnose or treat anyone.')),
+      ),
+      h(
+        'section.stack',
+        h('h2', 'Software and type'),
+        h(
+          'p',
+          'Three.js, meshoptimizer, PeerJS and fflate (MIT licence). Typefaces: Gabarito, and Atkinson Hyperlegible Next and Mono, designed by the Braille Institute for readers with low vision (SIL Open Font License).',
+        ),
+      ),
+      h('a.btn', { href: '#body' }, 'Back to the body'),
+    ),
+  };
+}

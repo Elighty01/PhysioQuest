@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PhysioQuest</title>
+<meta name="claude:search" content="PhysioQuest is an interactive course in human physiology with a realistic 3D body you can open, turn and tap. It has 14 modules of illustrated lessons with everyday analogies, hands-on labs that simulate the heart, nerves, lungs and kidneys, and games to play alone or live with classmates and tutors. It looks like an operating theatre: red organs against surgical teal. Also called an anatomy and physiology learning app or 3D body atlas.">
+<meta name="description" content="Human physiology in living 3D: lessons, labs, games and live classes.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04413f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.min.js",
+  "three/addons/": "./vendor/three/addons/",
+  "meshoptimizer": "./vendor/meshopt_decoder.module.js",
+  "fflate": "./vendor/fflate.module.js"
+} }
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top" id="top"><a class="brand" href="#body" aria-label="PhysioQuest home"><svg viewBox="0 0 40 28" width="40" height="28" aria-hidden="true"><path d="M1 17h8l3-5 3 5h2l3-15 5 24 4-13 2 4h8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>PhysioQuest</b></a><nav id="nav" aria-label="Main"></nav><div class="top-r" id="top-r"></div></header>
+<main id="main" tabindex="-1"><section class="boot"><h1>Step inside the human body</h1><p id="boot-msg">Scrubbing in…</p></section></main>
+<nav class="dock" id="dock" aria-label="Main"></nav>
+<noscript><p style="padding:20px">PhysioQuest needs JavaScript for its 3D body, labs and games.</p></noscript>
+<script>
+  // say something useful instead of waiting for ever
+  if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('importmap')))
+    document.getElementById('boot-msg').textContent = 'This browser is too old for the 3D body. Update it, or open this page on a newer phone or a computer.';
+  else
+    setTimeout(() => {
+      const m = document.getElementById('boot-msg');
+      if (m) m.textContent = 'Still loading. If nothing happens, check your connection and reload the page.';
+    }, 12000);
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

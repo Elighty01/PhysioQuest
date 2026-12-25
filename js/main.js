@@ -1,0 +1,233 @@
+// Shell: header, dock and a hash router (#learn, #m-heart, #l-heart-chambers, #lab-ap, #g-rush …)
+import { h, $, icon, toast, face, btn, closeSheets } from './ui.js';
+import { S, save, rank, streak, linkCloud, mergeCloud } from './store.js';
+import { stage } from './stage.js';
+import { net, caps, uid } from './net.js';
+import * as snd from './sound.js';
+import { reader } from './tutor.js';
+const TABS = [
+  ['body', 'Body', 'body'],
+  ['learn', 'Learn', 'learn'],
+  ['labs', 'Labs', 'labs'],
+  ['play', 'Play', 'play'],
+  ['class', 'Class', 'class'],
+];
+const V = {
+  body: () => import('./views/body.js'),
+  learn: () => import('./views/learn.js'),
+  m: () => import('./views/learn.js'),
+  l: () => import('./views/lesson.js'),
+  q: () => import('./views/quiz.js'),
+  s: () => import('./views/learn.js'),
+  labs: () => import('./views/labs.js'),
+  lab: () => import('./views/labs.js'),
+  play: () => import('./views/play.js'),
+  g: () => import('./views/play.js'),
+  class: () => import('./views/class.js'),
+  me: () => import('./views/me.js'),
+  cards: () => import('./views/me.js'),
+  about: () => import('./views/me.js'),
+};
+export function parseHash(x = location.hash.slice(1)) {
+  x = decodeURIComponent(x || 'body');
+  const m = x.match(/^(lab|m|l|q|s|g)-(.+)$/);
+  if (!m) return V[x] ? { v: x, tab: ['cards', 'about'].includes(x) ? 'me' : x } : { v: 'body', tab: 'body' };
+  const [, k, r] = m;
+  if (k === 'l') {
+    const i = r.indexOf('-');
+    return { v: 'l', mod: r.slice(0, i), id: r.slice(i + 1), tab: 'learn' };
+  }
+  return { v: k, id: r, tab: k === 'lab' ? 'labs' : k === 'g' ? 'play' : 'learn' };
+}
+export const go = to => {
+  if (location.hash === '#' + to) route();
+  else location.hash = to;
+};
+let cur = null,
+  tok = 0;
+async function route() {
+  const r = parseHash(),
+    my = ++tok;
+  mark(r.tab);
+  reader.stop();
+  closeSheets();
+  const main = $('#main'),
+    slow = setTimeout(() => my === tok && document.body.classList.add('going'), 180);
+  try {
+    const M = await V[r.v]();
+    if (my !== tok) return;
+    const p = await M.view(r);
+    if (my !== tok) {
+      p.cleanup?.();
+      return;
+    }
+    cur?.cleanup?.();
+    cur = p;
+    document.body.dataset.view = r.v;
+    main.replaceChildren(p.node);
+    main.className = p.cls || '';
+    document.title = (p.title ? p.title + ' · ' : '') + 'PhysioQuest';
+    if (!r.keep) scrollTo(0, 0);
+    p.mounted?.();
+    if (cur !== null && route.n++) main.focus({ preventScroll: true });
+    S.last = location.hash;
+    save();
+  } catch (e) {
+    console.error(e);
+    if (my !== tok) return;
+    cur?.cleanup?.();
+    cur = null;
+    main.replaceChildren(
+      h(
+        'section.pad',
+        h('h1', 'This page did not load'),
+        h('p', 'Check your connection, then try again.'),
+        btn('Try again', () => route(), { icon: 'reset' }),
+      ),
+    );
+  } finally {
+    clearTimeout(slow);
+    if (my === tok) document.body.classList.remove('going');
+  }
+}
+route.n = 0;
+function mark(tab) {
+  for (const a of document.querySelectorAll('[data-tab]')) a.toggleAttribute('aria-current', a.dataset.tab === tab);
+}
+function shell() {
+  const mk = () => TABS.map(([id, n, ic]) => h('a', { href: '#' + id, 'data-tab': id }, icon(ic, 24), h('span', n)));
+  $('#nav').replaceChildren(...mk());
+  $('#dock').replaceChildren(...mk());
+  head();
+}
+let hk = '';
+export function head() {
+  const r = rank(),
+    st = streak(),
+    room = net.room,
+    k = [S.xp, S.av, st, room?.code, room?.list().length].join();
+  if (k === hk) return;
+  hk = k;
+  $('#top-r').replaceChildren(
+    ...[
+      room && h('a.live', { href: '#class', 'aria-label': `Room ${room.code}, ${room.list().length} here` }, h('i'), room.code),
+      st > 0 && h('span.streak', { title: `${st} day streak` }, icon('flame', 18), String(st)),
+      h('a.xp', { href: '#me', 'aria-label': `Your progress: ${S.xp} points, ${r.name}` }, face({ a: S.av }, 30), h('span', S.xp + ' XP')),
+    ].filter(Boolean),
+  );
+}
+addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 30), { passive: true });
+addEventListener('hashchange', route);
+addEventListener('pq:xp', e => {
+  head();
+  const { n, why, up } = e.detail;
+  toast(up ? `New rank: ${up}` : `+${n} XP${why ? '  ' + why : ''}`, up ? 'up' : 'xp');
+  if (up) snd.win();
+});
+addEventListener('pq:badge', e => {
+  toast(`Badge earned: ${e.detail}`, 'up');
+  snd.win();
+});
+net.onChange(head);
+let started = 0,
+  un = null;
+net.onChange(R => {
+  un?.();
+  un = null;
+  if (!R) {
+    toast('You left the room');
+    return;
+  }
+  un = R.onPeople(() => {
+    head();
+    const st = R.host?.p.s;
+    if (!st || R.isHost) return;
+    if (st.m === 'game' && !st.fin && st.r !== started && /^[a-z]{3,12}$/.test(st.g)) {
+      started = st.r;
+      if (location.hash !== '#g-' + st.g) {
+        toast(`${R.host.p.n || 'The host'} started a game`);
+        location.hash = 'g-' + st.g;
+      }
+    }
+  });
+});
+const heartbeat = k => {
+  if (!S.set.beats || document.hidden) return;
+  k === 1 ? snd.lub(0.35) : snd.dub(0.25);
+};
+stage.listeners.beat.push(heartbeat);
+document.addEventListener('pointerdown', () => snd.audio(), { once: true });
+async function cloud() {
+  // a private copy of the progress, kept with the reader's own Claude account
+  const db = await caps.db,
+    id = await uid();
+  if (!db || !id) return;
+  const d = db.doc(`data/users/${id}/progress`);
+  let t = 0,
+    busy = false,
+    want = null,
+    dead = false,
+    linked = false;
+  let sent = '';
+  const flush = async () => {
+    if (busy || dead || !want) return;
+    const st = want,
+      body = JSON.stringify({ ...st, at: 0, last: '' }); // moving between pages is not worth a write
+    want = null;
+    if (body === sent) return;
+    busy = true;
+    try {
+      await d.set(JSON.parse(body));
+      sent = body;
+    } catch (e) {
+      if (e?.code === 'unavailable' || e?.code === 'resource_exhausted') want ||= st;
+      else dead = true;
+    }
+    busy = false;
+    if (want) t = setTimeout(flush, 8000);
+  };
+  const off = d.onSnapshot(
+    s => {
+      if (linked || s.metadata?.fromCache) return;
+      linked = true;
+      if (s.exists) mergeCloud(s.data());
+      linkCloud(st => {
+        want = st;
+        clearTimeout(t);
+        t = setTimeout(flush, 4000);
+      });
+      head();
+      queueMicrotask(() => off?.());
+    },
+    () => {},
+  ); // write only after the store has truly answered, so nothing saved elsewhere is overwritten
+}
+async function profile() {
+  if (S.name) return;
+  const u = await caps.user;
+  try {
+    const me = await u?.me?.();
+    const id = me?.id || (await uid());
+    const p = id && (await u.profiles([id]))[id];
+    if (p?.name && !S.name) {
+      S.name = p.name.split(' ')[0];
+      save();
+      head();
+    }
+  } catch {}
+}
+shell();
+route();
+cloud();
+profile();
+// on a website: keep a copy, so the app also opens without internet
+if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') {
+  const first = !navigator.serviceWorker.controller,
+    used = () => [location.href.split('#')[0], ...performance.getEntriesByType('resource').map(x => x.name)];
+  navigator.serviceWorker
+    .register('sw.js')
+    .then(() => navigator.serviceWorker.ready)
+    .then(r => first && setTimeout(() => r.active?.postMessage({ keep: used() }), 6000)) // what the first visit has already loaded
+    .catch(() => {});
+}
+window.claude?.hot?.snapshot?.(() => ({ hash: location.hash }));

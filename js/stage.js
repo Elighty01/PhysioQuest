@@ -1,0 +1,1104 @@
+// The operating theatre: one WebGL canvas that moves between pages.
+// Models are real anatomy (Human Reference Atlas) or modelled in Blender; this file gives them living tissue, light and motion.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'meshoptimizer';
+import { MODELS, partName } from './models.js';
+
+export const V = (x, y, z) => new THREE.Vector3(x, z, -y); // Blender (z up) -> three (y up)
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const U = {
+  // uniforms shared by every tissue
+  uT: { value: 0 },
+  uVen: { value: 0 },
+  uAtr: { value: 0 },
+  uBr: { value: 0 },
+  uWave: { value: -9 },
+  uNoise: { value: null },
+  uKey: { value: new THREE.Vector3(-0.45, 0.62, 0.64).normalize() },
+  uScale: { value: 60 },
+  uRoot: { value: 1 },
+};
+
+/* ---------- movement: one field for the whole chest, so vessels, muscle and valves move as one ---------- */
+const DEFORM = `
+uniform float uVen,uAtr,uBr,uT,uWave; uniform int uKind;
+const vec3 AVo=vec3(.011,.477,.030), AVd=vec3(.733,-.532,.426);
+vec3 heartMove(vec3 p){
+  float s=dot(p-AVo,AVd); vec3 ax=AVo+AVd*s; vec3 r=p-ax;
+  float vw=smoothstep(-.004,.022,s)*(1.-smoothstep(.10,.16,s)); float aw=smoothstep(.004,-.014,s)*(1.-smoothstep(-.045,-.085,s));
+  float k=uVen*vw; float a=k*.22*clamp(s/.085,0.,1.); vec3 q=r*(1.-.155*k); q=q*cos(a)+cross(AVd,q)*sin(a);
+  q*=1.-.11*uAtr*aw; float base=(1.-clamp(s/.088,0.,1.))*(1.-smoothstep(-.05,-.095,s));
+  return ax+q+AVd*uVen*.0085*base-AVd*uAtr*.0022*base;
+}
+vec3 lungMove(vec3 p){
+  float side=p.x>0.?1.:-1.; vec3 c=vec3(side*.055,.53,.0); vec3 d=p-c; float low=smoothstep(.56,.40,p.y);
+  return p+vec3(d.x*.085,-.016*low,d.z*.10)*uBr;
+}
+vec3 domeMove(vec3 p){ float r=clamp(1.-length(vec2(p.x/.128,(p.z+.004)/.088)),0.,1.); return p-vec3(0.,.020*uBr*smoothstep(0.,.45,r),0.); }
+vec3 deform(vec3 p){
+  if(uKind==1) return heartMove(p);
+  if(uKind==2) return lungMove(p);
+  if(uKind==3) return domeMove(p);
+  if(uKind==4){ float w=exp(-pow((p.y-uWave)/.022,2.)); return p; }
+  if(uKind==5) return p*(1.+.045*uBr);
+  if(uKind==6){ p.y-=.006*uBr*smoothstep(.20,.42,p.y); return p; }
+  if(uKind==7){ vec3 h=heartMove(p); return mix(h,p,smoothstep(.10,.13,length(p-vec3(.02,.475,.04)))); }
+  return p; }
+`;
+const VERT_HEAD = `${DEFORM}\nvarying vec3 vP; varying vec3 vOn;\n`;
+const FRAG_HEAD = `
+uniform sampler2D uNoise; uniform float uScale,uHi,uDim,uT,uBump,uGrain; uniform vec3 uKey,uTint; uniform float uTintA; uniform mat3 normalMatrix; varying vec3 vP; varying vec3 vOn;
+vec4 tri(vec3 p,vec3 w){ return texture2D(uNoise,p.yz)*w.x+texture2D(uNoise,p.zx)*w.y+texture2D(uNoise,p.xy)*w.z; }
+vec3 triG(vec3 p,vec3 w){ vec2 a=texture2D(uNoise,p.yz).gb-.5,b=texture2D(uNoise,p.zx).gb-.5,c=texture2D(uNoise,p.xy).gb-.5; return vec3(0.,a.x,a.y)*w.x+vec3(b.y,0.,b.x)*w.y+vec3(c.x,c.y,0.)*w.z; }
+`;
+const parts = new Map();
+function tissue(opt = {}) {
+  const m = new THREE.MeshPhysicalMaterial({
+    vertexColors: true,
+    roughness: opt.rough ?? 0.44,
+    clearcoat: opt.coat ?? 0.6,
+    clearcoatRoughness: 0.26,
+    envMapIntensity: 1,
+    side: THREE.DoubleSide,
+  });
+  const own = (m.userData.u = {
+    uKind: { value: 0 },
+    uHi: { value: 0 },
+    uDim: { value: 0 },
+    uBump: { value: opt.bump ?? 1 },
+    uGrain: { value: opt.grain ?? 1 },
+    uTint: { value: new THREE.Color(1, 1, 1) },
+    uTintA: { value: 0 },
+  });
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U, own);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\n${VERT_HEAD}`)
+      .replace('#include <begin_vertex>', 'vec3 transformed=deform(position); vP=position; vOn=normal;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec3 tw=pow(abs(normalize(vOn)),vec3(4.)); tw/=tw.x+tw.y+tw.z; float n1=tri(vP*uScale*.35,tw).r, n2=tri(vP*uScale*1.7,tw).r;
+        float gr=(n1-.5)*.62+(n2-.5)*.42; diffuseColor.rgb*=1.+gr*uGrain*1.25; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,.80,.78),clamp(-gr*1.4*uGrain,0.,1.));
+        diffuseColor.rgb=mix(diffuseColor.rgb,uTint*(.35+.9*dot(diffuseColor.rgb,vec3(.4))),uTintA);
+        float lum=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=max(vec3(0.),mix(vec3(lum),diffuseColor.rgb,1.16))*.80; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lum)*vec3(.34,.52,.52)+.012,uDim*.80);`,
+      )
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+(n2-.5)*.35,.12,1.);')
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        vec3 gN=triG(vP*uScale*1.1,tw)*1.0+triG(vP*uScale*3.3,tw)*.55; vec3 sN=normal; normal=normalize(normal-normalMatrix*gN*uBump*faceDirection);`,
+      )
+      .replace(
+        '#include <clearcoat_normal_fragment_begin>',
+        '#ifdef USE_CLEARCOAT\n vec3 clearcoatNormal=normalize(mix(nonPerturbedNormal,normal,.55));\n#endif',
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        float nl=dot(sN,uKey); float sss=smoothstep(-.62,.10,nl)*(1.-smoothstep(.10,.85,nl)); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.30,.20)*sss*.42*(1.-uDim);
+        float fr=pow(1.-clamp(abs(dot(sN,normalize(vViewPosition))),0.,1.),3.); totalEmissiveRadiance+=vec3(.20,.62,.60)*fr*.16*(1.-uDim*.6);
+        totalEmissiveRadiance+=uHi*(diffuseColor.rgb*.16+vec3(1.,.80,.42)*(.018+fr*.85)*(.78+.22*sin(uT*4.)));`,
+      );
+  };
+  return m;
+}
+function ghostMat(col = 0x8fe8e0) {
+  const own = { uKind: { value: 0 }, uC: { value: new THREE.Color(col) }, uA: { value: 1 }, uHi: { value: 0 } };
+  const m = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    uniforms: { ...U, ...own },
+    vertexShader: `${DEFORM} varying vec3 vN,vE; void main(){ vec3 q=deform(position); vec4 e=modelViewMatrix*vec4(q,1.); vN=normalize(normalMatrix*normal); vE=normalize(-e.xyz); gl_Position=projectionMatrix*e; }`,
+    fragmentShader:
+      `uniform vec3 uC,uKey; uniform float uA,uHi; varying vec3 vN,vE; void main(){ vec3 n=normalize(vN),v=normalize(vE); float f=1.-abs(dot(n,v)); float soft=pow(f,2.2),edge=pow(f,7.); vec3 h=reflect(-v,n); float sp=pow(max(dot(h,uKey),0.),30.),win=smoothstep(.72,.97,dot(h,normalize(vec3(.86,.30,.42)))); gl_FragColor=vec4(uC*(.40+.60*soft)+vec3(.80,.98,1.)*(edge*.75+sp*.75+win*.22)+uHi*vec3(.5,.35,.1),clamp(.045+.50*soft+.55*edge+sp*.50+win*.10+uHi*.12,0.,1.)*uA); #include <colorspace_fragment> }`
+        .replace('#include', '\n#include')
+        .replace('> }', '>\n}'),
+  });
+  m.userData.u = own;
+  return m;
+}
+function glassMat() {
+  const m = ghostMat(0xcff4ff);
+  m.userData.glass = 1;
+  return m;
+}
+
+const idMat = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
+  uniforms: { ...U, uKind: { value: 0 }, uId: { value: 0 } },
+  vertexShader: `${DEFORM} varying float vZ; void main(){ vec4 e=modelViewMatrix*vec4(deform(position),1.); vZ=-e.z; gl_Position=projectionMatrix*e; }`,
+  fragmentShader: `uniform float uId; varying float vZ; void main(){ float d=clamp(vZ/16.,0.,1.)*255.; gl_FragColor=vec4(uId/255.,floor(d)/255.,fract(d),1.); }`,
+});
+/* ---------- small shared pieces ---------- */
+function noiseTexture() {
+  const S = 128,
+    h = new Float32Array(S * S),
+    rnd = (() => {
+      let a = 7;
+      return () => (a = (a * 16807) % 2147483647) / 2147483647;
+    })();
+  for (let o = 0, f = 6, amp = 0.5; o < 5; o++, f *= 2, amp *= 0.55) {
+    const g = Array.from({ length: f * f }, rnd),
+      sm = t => t * t * (3 - 2 * t);
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        const u = (x / S) * f,
+          v = (y / S) * f,
+          i = u | 0,
+          j = v | 0,
+          a = sm(u - i),
+          b = sm(v - j),
+          G = (i, j) => g[(j % f) * f + (i % f)];
+        h[y * S + x] += amp * ((G(i, j) * (1 - a) + G(i + 1, j) * a) * (1 - b) + (G(i, j + 1) * (1 - a) + G(i + 1, j + 1) * a) * b);
+      }
+  }
+  let mn = 9,
+    mx = -9;
+  for (const v of h) {
+    mn = Math.min(mn, v);
+    mx = Math.max(mx, v);
+  }
+  const d = new Uint8Array(S * S * 4),
+    H = (x, y) => (h[((y + S) % S) * S + ((x + S) % S)] - mn) / (mx - mn),
+    cl = v => Math.max(0, Math.min(255, v * 255));
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4;
+      d[i] = cl(H(x, y));
+      d[i + 1] = cl(0.5 + (H(x + 1, y) - H(x - 1, y)) * 1.9);
+      d[i + 2] = cl(0.5 + (H(x, y + 1) - H(x, y - 1)) * 1.9);
+      d[i + 3] = 255;
+    }
+  const t = new THREE.DataTexture(d, S, S);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+function theatreLight(renderer) {
+  // soft boxes of an operating lamp, for wet highlights
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(0.018, 0.05, 0.052);
+  const box = (x, y, z, w, h, c, i) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(...c).multiplyScalar(i), side: THREE.DoubleSide }),
+    );
+    m.position.set(x, y, z);
+    m.lookAt(0, 0, 0);
+    s.add(m);
+  };
+  box(-3.2, 4.2, 3.6, 2.6, 2.6, [1, 0.95, 0.88], 15);
+  box(-0.6, 5.2, 2.4, 1.4, 1.4, [1, 0.96, 0.9], 10);
+  box(4.6, 1.2, 2.6, 2.2, 4.2, [0.72, 0.95, 1], 2.6);
+  box(3, 2.8, -4, 3, 2, [0.6, 0.95, 1], 5);
+  box(-4, -2.4, -2, 3, 2, [1, 0.55, 0.45], 2.2);
+  box(0, -5, 0, 9, 9, [0.05, 0.22, 0.22], 1);
+  const p = new THREE.PMREMGenerator(renderer),
+    t = p.fromScene(s, 0.035).texture;
+  p.dispose();
+  return t;
+}
+export function rbcGeometry(r = 0.004, seg = 14, rings = 6) {
+  const pts = [];
+  for (let i = 0; i <= rings; i++) {
+    const x = i / rings,
+      h = 0.5 * Math.sqrt(Math.max(0, 1 - x * x)) * (0.207 + 2.003 * x * x - 1.123 * x ** 4);
+    pts.push(new THREE.Vector2(x * r, h * r * 0.95));
+  }
+  const back = pts
+    .slice(0, -1)
+    .reverse()
+    .map(p => new THREE.Vector2(p.x, -p.y));
+  return new THREE.LatheGeometry([...pts, ...back], seg).rotateX(Math.PI / 2);
+}
+export class Flow {
+  // things that travel along a path: cells, ions, molecules, food
+  constructor(
+    paths,
+    {
+      n = 40,
+      geo,
+      size = 1,
+      color = 0xc22016,
+      colors,
+      speed = 0.12,
+      spread = 0.003,
+      emissive = 0,
+      wobble = 1,
+      tumble = true,
+      rough = 0.45,
+      from = 0,
+      to = 1,
+      fade = true,
+      seed = 1,
+    } = {},
+  ) {
+    let a = seed * 9301 + 7;
+    const rnd = () => (a = (a * 9301 + 49297) % 233280) / 233280;
+    this.curves = paths.map(p => (p.isCurve ? p : new THREE.CatmullRomCurve3(p, false, 'centripetal')));
+    this.lens = this.curves.map(c => c.getLength());
+    const total = this.lens.reduce((x, y) => x + y, 0);
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: rough,
+      metalness: 0,
+      emissive: new THREE.Color(color),
+      emissiveIntensity: emissive,
+      envMapIntensity: 0.8,
+    });
+    this.mesh = new THREE.InstancedMesh(geo || new THREE.SphereGeometry(0.0022, 10, 8), mat, n);
+    this.mesh.frustumCulled = false;
+    this.items = [];
+    this.speed = speed;
+    this.size = size;
+    this.o = { from, to, fade, wobble, tumble };
+    for (let i = 0; i < n; i++) {
+      let r = rnd() * total,
+        k = 0;
+      while (k < this.lens.length - 1 && r > this.lens[k]) r -= this.lens[k++];
+      const an = rnd() * 6.28,
+        q = Math.sqrt(rnd()) * spread;
+      this.items.push({
+        k,
+        t: rnd(),
+        ox: Math.cos(an) * q,
+        oy: Math.sin(an) * q,
+        v: 0.8 + rnd() * 0.4,
+        r: new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6),
+        ph: rnd() * 6,
+      });
+      this.mesh.setColorAt(i, new THREE.Color(colors ? colors[k % colors.length] : color));
+    }
+    this.colorAt = null;
+    this.M = new THREE.Matrix4();
+    this.Q = new THREE.Quaternion();
+    this.S = new THREE.Vector3();
+    this.P = new THREE.Vector3();
+    this.C = new THREE.Color();
+  }
+  update(dt, k = 1) {
+    const { from, to, fade, wobble, tumble } = this.o;
+    this.items.forEach((it, i) => {
+      it.t += ((dt * this.speed * it.v * k) / (this.lens[it.k] || 0.1)) * 0.1;
+      if (it.t > 1) it.t -= 1;
+      if (it.t < 0) it.t += 1;
+      const u = from + (to - from) * it.t,
+        c = this.curves[it.k];
+      c.getPointAt(Math.min(1, Math.max(0, u)), this.P);
+      this.P.x += it.ox + Math.sin(U.uT.value * 1.7 + it.ph) * 0.0004 * wobble;
+      this.P.y += it.oy;
+      this.P.z += it.ox * 0.6 + Math.cos(U.uT.value * 1.3 + it.ph) * 0.0004 * wobble;
+      if (tumble) {
+        it.r.x += dt * 1.1 * k;
+        it.r.y += dt * 0.7 * k;
+      }
+      this.Q.setFromEuler(it.r);
+      const f = fade ? Math.min(1, it.t * 9, (1 - it.t) * 9) : 1;
+      this.S.setScalar(this.size * Math.max(0.001, f));
+      this.M.compose(this.P, this.Q, this.S);
+      this.mesh.setMatrixAt(i, this.M);
+      if (this.colorAt) this.mesh.setColorAt(i, this.colorAt(u, it.k, this.C, this.P));
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.colorAt) this.mesh.instanceColor.needsUpdate = true;
+  }
+}
+
+/* ---------- the stage itself ---------- */
+/* models travel as JSON (a .glb, gzipped, in base64): every host serves it, and it is a quarter smaller on the wire */
+async function unpack(text) {
+  const raw = JSON.parse(text).data;
+  let u;
+  if (Uint8Array.fromBase64) u = Uint8Array.fromBase64(raw);
+  else {
+    const b = atob(raw);
+    u = new Uint8Array(b.length);
+    for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  }
+  if (window.DecompressionStream) return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const o = (await import('fflate')).gunzipSync(u);
+  return o.buffer.slice(o.byteOffset, o.byteOffset + o.byteLength); // older phones
+}
+class Stage {
+  constructor() {
+    this.ok = false;
+    this.cache = new Map();
+    this.listeners = { pick: null, beat: [], loaded: null };
+    this.beat = { bpm: 0, ph: 0 };
+    this.breath = { rpm: 0, ph: 0 };
+    this.t = 0;
+    this.auto = 0;
+    this.tags = [];
+    this.live = {};
+  }
+  init() {
+    if (this.tried) return this.ok;
+    this.tried = true;
+    try {
+      const c = (this.canvas = document.createElement('canvas'));
+      c.className = 'gl';
+      c.setAttribute('role', 'img');
+      const r = (this.r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, powerPreference: 'high-performance' }));
+      r.toneMapping = THREE.ACESFilmicToneMapping;
+      r.toneMappingExposure = 1.02;
+      r.setClearColor(0, 0);
+      this.dpr = Math.min(devicePixelRatio || 1, 2);
+      r.setPixelRatio(this.dpr);
+      this.scene = new THREE.Scene();
+      this.scene.environment = theatreLight(r);
+      this.scene.environmentIntensity = 0.62;
+      U.uNoise.value = noiseTexture();
+      this.cam = new THREE.PerspectiveCamera(30, 1, 0.02, 60);
+      this.cam.position.set(0, 0, 4.4);
+      this.scene.add(this.cam);
+      const key = new THREE.DirectionalLight(0xfff1de, 2.55);
+      key.position.set(-2.2, 3, 3.1);
+      this.cam.add(key, key.target);
+      key.target.position.set(0, 0, -4);
+      const fill = new THREE.DirectionalLight(0xaef0ff, 0.55);
+      fill.position.set(3, 0.4, 2);
+      this.cam.add(fill, fill.target);
+      fill.target.position.set(0, 0, -4);
+      const rim = new THREE.DirectionalLight(0x9ff5ee, 1.5);
+      rim.position.set(2.4, 2.6, -8);
+      this.cam.add(rim, rim.target);
+      rim.target.position.set(0, 0, -4);
+      this.scene.add(new THREE.HemisphereLight(0xcdf5f0, 0x3a1512, 0.22));
+      const o = (this.ctl = new OrbitControls(this.cam, c));
+      o.enableDamping = true;
+      o.dampingFactor = 0.08;
+      o.enablePan = false;
+      o.minDistance = 0.5;
+      o.maxDistance = 9;
+      o.rotateSpeed = 0.75;
+      o.zoomSpeed = 0.7;
+      o.addEventListener('start', () => {
+        this.fly = null;
+        this.touched = performance.now();
+        this.onUser?.();
+      });
+      c.style.touchAction = 'pan-y';
+      this.root = new THREE.Group();
+      this.scene.add(this.root);
+      this.ray = new THREE.Raycaster();
+      this.bindPointer(c);
+      this.box = document.createElement('div');
+      this.box.className = 'gl-box';
+      this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      this.svg.setAttribute('class', 'leads');
+      this.svg.setAttribute('aria-hidden', 'true');
+      this.lay = document.createElement('div');
+      this.lay.className = 'tags';
+      this.box.append(c, this.svg, this.lay);
+      c.addEventListener('webglcontextlost', e => {
+        e.preventDefault();
+        this.lost = true;
+      });
+      c.addEventListener('webglcontextrestored', () => {
+        this.lost = false;
+      });
+      this.ro = new ResizeObserver(() => this.size());
+      this.io = new IntersectionObserver(e => {
+        this.seen = e.at(-1).isIntersecting;
+        if (this.seen) this.kick();
+      });
+      this.ro.observe(this.box);
+      this.io.observe(this.box);
+      this.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+      this.ok = true;
+      addEventListener('visibilitychange', () => this.kick());
+    } catch (e) {
+      console.warn('3D is not available', e);
+      this.ok = false;
+    }
+    return this.ok;
+  }
+  mount(host, opt = {}) {
+    if (!this.init()) return false;
+    host.prepend(this.box);
+    this.host = host;
+    this.opt = opt;
+    this.ctl.enableZoom = opt.zoom !== false && !opt.scrolls;
+    this.seen = true;
+    this.onUser = opt.onUser;
+    this.listeners.pick = opt.onPick || null;
+    this.pan(0, 0);
+    this.size();
+    this.kick();
+    return true;
+  }
+  unmount(host) {
+    if (host && this.host !== host) return;
+    this.listeners.pick = null;
+    this.box?.remove();
+    this.host = null;
+    this.setTags([]);
+    this.extra = null;
+  }
+  size() {
+    const w = this.box.clientWidth,
+      h = this.box.clientHeight;
+    if (!w || !h) return;
+    this.w = w;
+    this.h = h;
+    this.r.setPixelRatio(this.dpr);
+    this.r.setSize(w, h, false);
+    this.cam.aspect = w / h;
+    this.applyPan();
+    this.cam.updateProjectionMatrix();
+    this.dirty = true;
+  }
+  pan(x, y) {
+    this.px = x;
+    this.py = y;
+    if (this.w) {
+      this.applyPan();
+      this.cam.updateProjectionMatrix();
+    }
+  } // shift the picture without moving the camera
+  applyPan() {
+    if (this.px || this.py) this.cam.setViewOffset(this.w, this.h, -this.px * this.w, -this.py * this.h, this.w, this.h);
+    else this.cam.clearViewOffset();
+  }
+  bindPointer(c) {
+    let d = null;
+    c.addEventListener('pointerdown', e => {
+      d = { x: e.clientX, y: e.clientY, t: performance.now() };
+    });
+    c.addEventListener('pointerup', e => {
+      if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 9 || performance.now() - d.t > 600) return;
+      const p = this.pick(e.clientX, e.clientY);
+      this.listeners.pick?.(p?.name || null, p, e);
+    });
+  }
+  idPass() {
+    const W = 144,
+      H = Math.max(48, Math.round((W * this.h) / this.w));
+    if (!this.idT || this.idT.height !== H) {
+      this.idT?.dispose();
+      this.idT = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      this.idB = new Uint8Array(W * H * 4);
+    }
+    const ps = [...this.model.parts.values()],
+      old = [],
+      hid = [];
+    ps.forEach((p, i) => {
+      p.id = i + 1;
+    });
+    this.model.group.children.forEach(c => {
+      if (!this.model.parts.has(c.name) || this.model.parts.get(c.name).mesh !== c) {
+        hid.push([c, c.visible]);
+        c.visible = false;
+      }
+    });
+    ps.forEach(p => {
+      old.push(p.mesh.material, p.mesh.visible);
+      if (p.mode !== 'solid' || p.glass) p.mesh.visible = false;
+      if (!p.idm) {
+        p.idm = idMat.clone();
+        Object.assign(p.idm.uniforms, U, { uKind: { value: p.kind }, uId: { value: p.id } });
+      }
+      p.idm.uniforms.uId.value = p.id;
+      p.mesh.material = p.idm;
+    });
+    const env = this.scene.environment;
+    this.scene.environment = null;
+    this.r.setRenderTarget(this.idT);
+    this.r.setClearColor(0, 0);
+    this.r.clear();
+    this.r.render(this.scene, this.cam);
+    this.r.readRenderTargetPixels(this.idT, 0, 0, W, H, this.idB);
+    this.r.setRenderTarget(null);
+    this.scene.environment = env;
+    ps.forEach((p, i) => {
+      p.mesh.material = old[i * 2];
+      p.mesh.visible = old[i * 2 + 1];
+    });
+    hid.forEach(([c, v]) => {
+      c.visible = v;
+    });
+    return { W, H, B: this.idB, ps };
+  }
+  unproject(px, py, W, H, z) {
+    const v = new THREE.Vector3(((px + 0.5) / W) * 2 - 1, ((py + 0.5) / H) * 2 - 1, 0.5).unproject(this.cam),
+      d = v.sub(this.cam.position).normalize(),
+      f = new THREE.Vector3();
+    this.cam.getWorldDirection(f);
+    return this.root.worldToLocal(this.cam.position.clone().addScaledVector(d, z / d.dot(f)));
+  }
+  pick(cx, cy) {
+    if (!this.model) return null;
+    const b = this.canvas.getBoundingClientRect(),
+      { W, H, B, ps } = this.idPass(),
+      x = ((cx - b.left) / b.width) * W,
+      y = (1 - (cy - b.top) / b.height) * H;
+    let best = null,
+      bd = 99;
+    for (let j = -4; j <= 4; j++)
+      for (let i = -4; i <= 4; i++) {
+        const u = Math.floor(x + i),
+          v = Math.floor(y + j);
+        if (u < 0 || v < 0 || u >= W || v >= H) continue;
+        const k = (v * W + u) * 4,
+          id = B[k];
+        if (!id) continue;
+        const d = Math.hypot(i, j);
+        if (d < bd) {
+          bd = d;
+          best = { name: ps[id - 1].name, point: this.unproject(u, v, W, H, ((B[k + 1] + B[k + 2] / 255) / 255) * 16) };
+        }
+      }
+    return best;
+  }
+  anchor(tags) {
+    const { W, H, B, ps } = this.idPass(),
+      acc = new Map();
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const id = B[(y * W + x) * 4];
+        if (!id) continue;
+        let a = acc.get(id);
+        if (!a) acc.set(id, (a = { n: 0, x: 0, y: 0 }));
+        a.n++;
+        a.x += x;
+        a.y += y;
+      }
+    for (const t of tags) {
+      let a = null,
+        id = 0;
+      for (const p of t.ps) {
+        const q = acc.get(p.id);
+        if (q && (!a || q.n > a.n)) {
+          a = q;
+          id = p.id;
+        }
+      }
+      if (!a) {
+        const p = t.ps.find(p => p.mode !== 'hidden');
+        if (p) {
+          t.a = p.c;
+          t.gone = p.mode === 'solid' && !p.glass;
+        } else t.gone = true;
+        continue;
+      }
+      t.gone = false;
+      const mx = a.x / a.n,
+        my = a.y / a.n;
+      let bs = 1e9,
+        bx = 0,
+        by = 0;
+      const same = (x, y) => x >= 0 && y >= 0 && x < W && y < H && B[(y * W + x) * 4] === id;
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++)
+          if (same(x, y)) {
+            let e = 0;
+            for (const [i, j] of [
+              [2, 0],
+              [-2, 0],
+              [0, 2],
+              [0, -2],
+            ])
+              if (!same(x + i, y + j)) e += 5;
+            const s = Math.hypot(x - mx, y - my) + e;
+            if (s < bs) {
+              bs = s;
+              bx = x;
+              by = y;
+            }
+          }
+      const k = (by * W + bx) * 4;
+      t.a = this.unproject(bx, by, W, H, ((B[k + 1] + B[k + 2] / 255) / 255) * 16);
+    }
+  }
+  async load(name, onProgress) {
+    if (this.cache.has(name)) return this.cache.get(name);
+    const p = (async () => {
+      const url = new URL(`../models/${MODELS[name].file || name}.json`, import.meta.url),
+        res = await fetch(url);
+      if (!res.ok) throw new Error('model ' + res.status);
+      let total = 0,
+        got = 0;
+      const chunks = [],
+        rd = res.body?.getReader?.();
+      if (rd)
+        for (;;) {
+          const { done, value } = await rd.read();
+          if (done) break;
+          total ||= +(new TextDecoder().decode(value.subarray(0, 60)).match(/"chars":(\d+)/)?.[1] || 6e5);
+          chunks.push(value);
+          got += value.length;
+          onProgress?.(Math.min(0.98, got / total));
+        }
+      const buf = await unpack(rd ? await new Blob(chunks).text() : await res.text());
+      const g = await this.loader.parseAsync(buf, '');
+      g.scene.updateMatrixWorld(true);
+      const M = MODELS[name],
+        m = { name, parts: new Map(), group: new THREE.Group(), M };
+      g.scene.traverse(o => {
+        if (!o.isMesh) return;
+        const nm = (o.name || o.parent?.name || 'part').replace(/\.\d+$/, ''),
+          pa = o.geometry.attributes.position,
+          na = o.geometry.attributes.normal,
+          n = pa.count,
+          P = new Float32Array(n * 3),
+          N = new Float32Array(n * 3),
+          v = new THREE.Vector3(),
+          nm3 = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+        for (let i = 0; i < n; i++) {
+          v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld);
+          v.toArray(P, i * 3);
+          v.fromBufferAttribute(na, i).applyMatrix3(nm3).normalize();
+          v.toArray(N, i * 3);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setIndex(o.geometry.index);
+        geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+        if (o.geometry.attributes.color) geo.setAttribute('color', o.geometry.attributes.color);
+        geo.computeBoundingBox();
+        geo.computeBoundingSphere();
+        const part = { name: nm, mode: 'solid', kind: M.kinds?.(nm) || 0, hi: 0, dim: 0, tHi: 0, tDim: 0 },
+          solid = tissue({ ...(M.look || {}), ...(M.looks?.[nm] || {}) });
+        solid.userData.u.uKind.value = part.kind;
+        const mesh = new THREE.Mesh(geo, M.glass?.includes(nm) ? glassMat() : solid);
+        mesh.name = nm;
+        if (mesh.material.userData.glass) {
+          mesh.material.userData.u.uKind.value = part.kind;
+          part.glass = true;
+          mesh.renderOrder = 5;
+        }
+        part.mesh = mesh;
+        part.solid = mesh.material;
+        part.c = geo.boundingBox.getCenter(new THREE.Vector3());
+        part.r = geo.boundingSphere.radius;
+        const st = Math.max(1, Math.floor(n / 90));
+        part.samples = [];
+        for (let i = 0; i < n; i += st)
+          part.samples.push([new THREE.Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), new THREE.Vector3(N[i * 3], N[i * 3 + 1], N[i * 3 + 2])]);
+        m.parts.set(nm, part);
+        m.group.add(mesh);
+      });
+      return m;
+    })();
+    this.cache.set(name, p);
+    p.catch(() => this.cache.delete(name));
+    return p;
+  }
+  async show(name, state = {}, onProgress) {
+    if (!this.ok) return null;
+    const tok = (this.tok = {});
+    const first = this.model?.name !== name;
+    if (first) {
+      this.box.classList.add('busy');
+    }
+    let m;
+    try {
+      m = await this.load(name, onProgress);
+    } catch (e) {
+      this.box.classList.remove('busy');
+      throw e;
+    }
+    if (tok !== this.tok) return null;
+    this.box.classList.remove('busy');
+    if (first) {
+      this.root.clear();
+      this.behaviour?.dispose?.();
+      this.model = m;
+      this.root.add(m.group);
+      const s = m.M.size || 0.1;
+      this.unit = 2 / s;
+      this.root.scale.setScalar(this.unit);
+      const c = V(...(m.M.center || [0, 0, 0]));
+      this.root.position.copy(c).multiplyScalar(-this.unit);
+      this.root.updateMatrixWorld(true);
+      U.uScale.value = ((m.M.grain || 1) * 5.2) / s;
+      this.behaviour = m.M.build ? m.M.build({ THREE, V, Flow, rbcGeometry, stage: this, model: m, U, tissue, ghostMat }) : null;
+      if (this.behaviour?.group) m.group.add(this.behaviour.group);
+      this.live = {};
+      this.auto = state.auto ?? 0;
+      for (const p of m.parts.values()) {
+        p.hi = p.dim = 0;
+      }
+    }
+    this.canvas.setAttribute('aria-label', `3D model: ${m.M.title}`);
+    this.set(state, first);
+    if (first) {
+      this.hold = true;
+      try {
+        await Promise.race([this.r.compileAsync(this.scene, this.cam), new Promise(r => setTimeout(r, 3000))]);
+      } catch {}
+      this.hold = false;
+      if (tok !== this.tok) return null;
+      this.kick();
+      await this.drawn();
+      if (tok !== this.tok) return null;
+    }
+    this.kick();
+    return m;
+  }
+  drawn() {
+    return new Promise(r => {
+      if (!this.host || document.hidden || this.lost) return r();
+      (this.waits ||= []).push(r);
+      setTimeout(r, 4000);
+    });
+  } // resolves once the new model is really on the screen
+  set(st = {}, jump = false) {
+    const m = this.model;
+    if (!m) return;
+    const M = m.M,
+      has = (list, n) => list && list.some(k => k === n || k === n.replace(/_[lr]$/, '')),
+      base = M.start || {};
+    const half = st.half?.[0] === 'r' ? '_l' : st.half?.[0] === 'l' ? '_r' : null,
+      hide = st.hide ?? base.hide ?? [],
+      ghost = st.ghost ?? base.ghost ?? [],
+      only = st.only ?? base.only,
+      focus = st.focus ? [].concat(st.focus) : [];
+    for (const p of m.parts.values()) {
+      const f = has(focus, p.name);
+      let mode = 'solid';
+      if ((half && p.name.endsWith(half)) || has(hide, p.name) || (only && !has(only, p.name) && !has(ghost, p.name)) || M.proto?.includes(p.name))
+        mode = 'hidden';
+      else if (has(ghost, p.name)) mode = 'ghost';
+      if (f && mode !== 'solid' && !(half && p.name.endsWith(half))) mode = f && has(ghost, p.name) && st.keepGhost ? 'ghost' : 'solid';
+      if (M.proto?.includes(p.name)) mode = 'hidden';
+      p.mode = mode;
+      p.mesh.visible = mode !== 'hidden';
+      if (mode === 'ghost') {
+        if (!p.ghost) {
+          p.ghost = ghostMat(M.ghostColor?.[p.name] || M.ghostTint || 0x9fe9e2);
+          p.ghost.userData.u.uKind.value = p.kind;
+        }
+        p.mesh.material = p.ghost;
+        p.mesh.renderOrder = 6;
+      } else {
+        p.mesh.material = p.solid;
+        p.mesh.renderOrder = p.glass ? 5 : 0;
+      }
+      p.tHi = f ? 1 : 0;
+      p.tDim = focus.length && !f && st.dim !== false ? 1 : 0;
+      const tint = st.tint?.[p.name];
+      if (p.solid.userData.u.uTintA) {
+        p.solid.userData.u.uTintA.value = tint ? 0.8 : 0;
+        if (tint) p.solid.userData.u.uTint.value.set(tint);
+      }
+    }
+    this.live = { ...(M.live || {}), ...(st.live || {}) };
+    this.beat.bpm = this.live.beat || 0;
+    this.breath.rpm = this.live.breathe || 0;
+    this.behaviour?.state?.(this.live, st);
+    if (st.view || st.focus || jump) this.look(st.view || (jump ? 'home' : null), focus, st.zoom, jump);
+    if (st.auto !== undefined) this.auto = st.auto;
+    this.setTags(st.labels || []);
+    this.dirty = true;
+    this.kick();
+  }
+  setLive(l) {
+    const m = this.model;
+    if (!m) return;
+    this.live = { ...(m.M.live || {}), ...l };
+    this.beat.bpm = this.live.beat || 0;
+    this.breath.rpm = this.live.breathe || 0;
+    this.behaviour?.state?.(this.live, {});
+    this.kick();
+  }
+  look(view, focus = [], zoom = 1, jump = false) {
+    const M = this.model.M,
+      asp = this.cam.aspect || 1,
+      raw = typeof view === 'string' ? M.views?.[view] || VIEWS[view] : view,
+      vw = Array.isArray(raw) ? { dir: raw } : raw,
+      tgt = new THREE.Vector3();
+    const fit = Math.max(M.fh || 1, (M.fw || 1) / asp) * 1.04,
+      near = Math.max(1, 0.92 / asp);
+    let dist = 4.4 * fit;
+    const dir = vw?.dir ? V(...vw.dir).normalize() : this.cam.position.clone().sub(this.ctl.target).normalize();
+    const fs = focus.map(f => [...this.model.parts.values()].filter(p => p.name === f || p.name.replace(/_[lr]$/, '') === f)).flat();
+    if (vw?.at) {
+      tgt.copy(
+        V(...vw.at)
+          .multiplyScalar(this.unit)
+          .add(this.root.position),
+      );
+    }
+    if (vw?.dist) dist = vw.dist * near;
+    else if (fs.length && !M.proto) {
+      const b = new THREE.Box3();
+      fs.forEach(p => b.union(p.mesh.geometry.boundingBox));
+      const c = b.getCenter(new THREE.Vector3()),
+        r = (b.getSize(new THREE.Vector3()).length() / 2) * this.unit;
+      c.multiplyScalar(this.unit).add(this.root.position);
+      tgt.lerp(c, 0.66);
+      dist = Math.min(dist, Math.max(M.near || 1.5, r * 4.1) * near);
+    }
+    dist /= zoom || 1;
+    const to = tgt.clone().addScaledVector(dir, dist);
+    if (jump || reduced) {
+      this.cam.position.copy(to);
+      this.ctl.target.copy(tgt);
+      this.fly = null;
+    } else
+      this.fly = {
+        a: this.cam.position.clone(),
+        b: to,
+        ta: this.ctl.target.clone(),
+        tb: tgt,
+        t: 0,
+        d: Math.min(1.7, 0.7 + this.cam.position.distanceTo(to) * 0.16),
+      };
+  }
+  camState() {
+    const p = this.cam.position,
+      t = this.ctl.target;
+    return [p.x, p.y, p.z, t.x, t.y, t.z].map(v => +v.toFixed(3));
+  }
+  setCam(a, soft = true) {
+    if (!a) return;
+    const b = new THREE.Vector3(a[0], a[1], a[2]),
+      tb = new THREE.Vector3(a[3], a[4], a[5]);
+    if (soft) this.follow = { b, tb };
+    else {
+      this.cam.position.copy(b);
+      this.ctl.target.copy(tb);
+    }
+    this.fly = null;
+    this.kick();
+  }
+  /* ---------- labels ---------- */
+  setTags(names) {
+    this.lay?.replaceChildren();
+    this.svg?.replaceChildren();
+    this.tags = [];
+    if (!this.model) return;
+    for (const raw of names) {
+      const [n, txt] = Array.isArray(raw) ? raw : [raw];
+      const ps = [...this.model.parts.values()].filter(p => p.name === n || p.name.replace(/_[lr]$/, '') === n),
+        sp = this.model.M.spots?.[n];
+      if (!ps.length && !sp) continue;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tag';
+      b.textContent = txt || partName(n, this.model.name);
+      b.onclick = () => this.listeners.pick?.(n, { name: n, label: true });
+      const l = document.createElementNS('http://www.w3.org/2000/svg', 'path'),
+        d = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      d.setAttribute('r', 3);
+      this.svg.append(l, d);
+      this.lay.append(b);
+      this.tags.push({ n, ps, sp: sp && V(...sp), b, l, d, a: null });
+    }
+    this.tagT = 0;
+    this.dirty = true;
+  }
+  placeTags(now) {
+    if (!this.tags.length || !this.w) return;
+    const w = this.w,
+      h = this.h,
+      v = new THREE.Vector3(),
+      moving = this.fly || this.follow;
+    const cs = this.camState().join();
+    if (!this.tagT || (now - this.tagT > (moving ? 380 : 520) && cs !== this.tagC)) {
+      this.tagT = now;
+      this.tagC = moving ? '' : cs;
+      for (const t of this.tags) if (t.sp) t.a = t.sp;
+      const need = this.tags.filter(t => !t.sp);
+      if (need.length) this.anchor(need);
+    }
+    const L = [],
+      R = [],
+      mg = w < 520 ? 8 : 14;
+    for (const t of this.tags) {
+      if (!t.a) {
+        t.b.style.opacity = 0;
+        continue;
+      }
+      v.copy(t.a).multiplyScalar(this.unit).add(this.root.position).project(this.cam);
+      t.x = ((v.x + 1) / 2) * w;
+      t.y = ((1 - v.y) / 2) * h;
+      t.off = t.gone || v.z > 1 || t.x < -40 || t.x > w + 40 || t.y < -40 || t.y > h + 40;
+      if (!t.wb) {
+        t.wb = t.b.offsetWidth;
+        t.hb = t.b.offsetHeight;
+      }
+      (t.x < w * (0.5 + (this.px || 0)) ? L : R).push(t);
+    }
+    if (L.length > R.length + 2) {
+      L.sort((a, b) => b.x - a.x);
+      while (L.length > R.length + 1) R.push(L.shift());
+    } else if (R.length > L.length + 2) {
+      R.sort((a, b) => a.x - b.x);
+      while (R.length > L.length + 1) L.push(R.shift());
+    }
+    const top = this.opt?.tagTop ?? 10,
+      bot = h - (this.opt?.tagBottom ?? 10);
+    for (const [side, col] of [
+      [0, L],
+      [1, R],
+    ]) {
+      col.sort((a, b) => a.y - b.y);
+      let y = top;
+      for (const t of col) {
+        t.ly = Math.max(y, Math.min(t.y - t.hb / 2, bot - t.hb));
+        y = t.ly + t.hb + 5;
+      }
+      let over = y - 5 - bot;
+      for (let i = col.length - 1; i >= 0 && over > 0; i--) {
+        const t = col[i],
+          lim = i ? col[i - 1].ly + col[i - 1].hb + 5 : top,
+          s = Math.min(over, Math.max(0, t.ly - lim));
+        for (let j = i; j < col.length; j++) col[j].ly -= s;
+        over -= s;
+      }
+      for (const t of col) {
+        const x = side ? w - mg - t.wb : mg;
+        t.sx = t.sx === undefined ? x : t.sx + (x - t.sx) * 0.25;
+        t.sy = t.sy === undefined ? t.ly : t.sy + (t.ly - t.sy) * 0.25;
+        t.b.style.transform = `translate(${t.sx.toFixed(1)}px,${t.sy.toFixed(1)}px)`;
+        t.b.style.opacity = t.off ? 0.25 : 1;
+        const ex = side ? t.sx - 3 : t.sx + t.wb + 3,
+          ey = t.sy + t.hb / 2,
+          kx = ex + (side ? -10 : 10);
+        t.l.setAttribute('d', `M${ex.toFixed(1)} ${ey.toFixed(1)}L${kx.toFixed(1)} ${ey.toFixed(1)}L${t.x.toFixed(1)} ${t.y.toFixed(1)}`);
+        t.d.setAttribute('cx', t.x.toFixed(1));
+        t.d.setAttribute('cy', t.y.toFixed(1));
+      }
+    }
+  }
+  project(p) {
+    const v = V(...p)
+      .multiplyScalar(this.unit)
+      .add(this.root.position)
+      .project(this.cam);
+    return [((v.x + 1) / 2) * this.w, ((1 - v.y) / 2) * this.h, v.z];
+  }
+  /* ---------- time ---------- */
+  kick() {
+    if (!this.raf && this.ok && this.host && this.seen && !document.hidden) {
+      this.last = performance.now();
+      this.raf = requestAnimationFrame(n => this.frame(n));
+    }
+  }
+  frame(now) {
+    this.raf = 0;
+    if (!this.host || !this.seen || document.hidden || this.lost) return;
+    if (this.hold) {
+      this.last = now;
+      this.raf = requestAnimationFrame(n => this.frame(n));
+      return;
+    }
+    const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000));
+    this.last = now;
+    this.t += dt;
+    U.uT.value = this.t;
+    if (this.beat.bpm) {
+      const f = this.beat.bpm / 60,
+        p0 = this.beat.ph;
+      this.beat.ph += dt * f;
+      if (Math.floor(this.beat.ph) !== Math.floor(p0)) for (const fn of this.listeners.beat) fn(1);
+      const ph = this.beat.ph % 1,
+        sys = Math.min(0.55, 0.3 + this.beat.bpm / 900);
+      this.phase = ph;
+      this.sys = sys;
+      const g = (a, b, x) => {
+        const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+      };
+      if (p0 % 1 < sys * 0.95 + 0.16 && ph >= sys * 0.95 + 0.16) for (const fn of this.listeners.beat) fn(2);
+      U.uAtr.value = g(0, 0.07, ph) * (1 - g(0.11, 0.19, ph));
+      U.uVen.value = g(0.16, 0.16 + sys * 0.42, ph) * (1 - g(0.16 + sys * 0.82, 0.16 + sys * 1.28, ph));
+    } else {
+      U.uAtr.value *= 0.9;
+      U.uVen.value *= 0.9;
+    }
+    if (this.breath.rpm) {
+      this.breath.ph += (dt * this.breath.rpm) / 60;
+      const p = this.breath.ph % 1,
+        i = 0.42,
+        d = this.live.depth || 1;
+      U.uBr.value = (p < i ? 0.5 - 0.5 * Math.cos((Math.PI * p) / i) : (1 + Math.cos(Math.PI * Math.min(1, ((p - i) / (1 - i)) * 1.18))) / 2) * d;
+    } else if (this.forceBr != null) U.uBr.value += (this.forceBr - U.uBr.value) * 0.4;
+    else U.uBr.value *= 0.95;
+    if (this.fly) {
+      const f = this.fly;
+      f.t = Math.min(1, f.t + dt / f.d);
+      const e = f.t < 0.5 ? 4 * f.t ** 3 : 1 - (-2 * f.t + 2) ** 3 / 2;
+      this.ctl.target.lerpVectors(f.ta, f.tb, e);
+      const a = f.a.clone().sub(f.ta),
+        b = f.b.clone().sub(f.tb),
+        la = a.length(),
+        lb = b.length(),
+        q = new THREE.Quaternion().setFromUnitVectors(a.clone().normalize(), b.clone().normalize()),
+        dir = a.normalize().applyQuaternion(new THREE.Quaternion().slerp(q, e));
+      this.cam.position.copy(this.ctl.target).addScaledVector(dir, la + (lb - la) * e);
+      if (f.t >= 1) this.fly = null;
+    } else if (this.follow) {
+      const k = 1 - Math.exp(-dt * 9);
+      this.cam.position.lerp(this.follow.b, k);
+      this.ctl.target.lerp(this.follow.tb, k);
+      if (this.cam.position.distanceTo(this.follow.b) < 0.002) this.follow = null;
+    }
+    this.ctl.autoRotate = !!this.auto && !reduced && now - (this.touched || 0) > 5000 && !this.fly;
+    this.ctl.autoRotateSpeed = this.auto || 0;
+    this.ctl.update(dt);
+    if (this.model)
+      for (const p of this.model.parts.values()) {
+        const k = 1 - Math.exp(-dt * 7);
+        p.hi += (p.tHi - p.hi) * k;
+        p.dim += (p.tDim - p.dim) * k;
+        const u = p.mesh.material.userData.u;
+        if (u) {
+          u.uHi.value = p.hi;
+          if (u.uDim) u.uDim.value = p.dim;
+          if (u.uA) u.uA.value = 1 - p.dim * 0.45;
+        }
+      }
+    this.behaviour?.update?.(dt, this.t, this);
+    this.onFrame?.(dt, this);
+    this.r.render(this.scene, this.cam);
+    if (this.waits) {
+      const w = this.waits;
+      this.waits = null;
+      requestAnimationFrame(() => w.forEach(f => f()));
+    }
+    this.placeTags(now);
+    this.tune(now);
+    this.raf = requestAnimationFrame(n => this.frame(n));
+  }
+  tune(now) {
+    this.fc = (this.fc || 0) + 1;
+    if (!this.ft) this.ft = now;
+    if (now - this.ft > 1600) {
+      const fps = (this.fc * 1000) / (now - this.ft);
+      this.fps = fps;
+      this.fc = 0;
+      this.ft = now;
+      if (this.lock) return;
+      if (fps < 26 && this.dpr > 0.8) {
+        this.dpr = Math.max(0.8, this.dpr * 0.82);
+        this.size();
+      }
+    }
+  }
+}
+export const VIEWS = {
+  home: [0.14, -1, 0.1],
+  front: [0, -1, 0.04],
+  left: [1, -0.12, 0.05],
+  right: [-1, -0.12, 0.05],
+  back: [0, 1, 0.06],
+  top: [0.02, -0.25, 1],
+  below: [0, -0.35, -1],
+  three: [0.62, -0.9, 0.3],
+  tilt: [0.3, -1, 0.55],
+};
+export const stage = new Stage();
+export { THREE, U };

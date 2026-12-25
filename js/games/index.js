@@ -1,0 +1,71 @@
+export const GAMES = {
+  rush: {
+    title: 'Red Cell Rush',
+    sub: 'Fly through heart and lungs as a red cell',
+    plate: 'blood',
+    solo: 'Ride alone',
+    how: [
+      'You are a red cell. Drag to steer.',
+      'Grab oxygen in the lungs, deliver it to hungry cells.',
+      'At each gate, fly through the right next stop. Dodge plaques and white cells.',
+    ],
+    load: () => import('./rush.js'),
+  },
+  codeblue: {
+    title: 'Code Blue',
+    sub: 'One patient, five organs, one team',
+    plate: 'circulation',
+    solo: 'Take the shift alone',
+    coop: true,
+    how: [
+      'The brainstem is out. You run the organs by hand.',
+      'Emergencies come one after another for three minutes.',
+      'Keep pressure, oxygen, acid and heat in the green. With friends, each takes an organ, so talk to each other.',
+    ],
+    load: () => import('./codeblue.js'),
+  },
+  spark: {
+    title: 'Spark',
+    sub: 'Race an impulse from gap to gap',
+    plate: 'neuron',
+    solo: 'Run alone',
+    how: [
+      'The impulse leaps from node to node.',
+      'When the orange ring closes, let sodium IN. When the violet ring closes, let potassium OUT.',
+      'Good timing builds speed. Watch out where the myelin is damaged.',
+    ],
+    load: () => import('./spark.js'),
+  },
+  sort: {
+    title: 'Keep It or Pee It',
+    sub: 'You are the kidney tubule. Sort fast',
+    plate: 'nephron',
+    solo: 'Sort alone',
+    how: [
+      'Molecules drift through the tubule.',
+      'Swipe UP to send one back to the blood. Swipe DOWN to push it out faster.',
+      'Keep what the body needs, lose the waste, and listen when hormones shout.',
+    ],
+    load: () => import('./sort.js'),
+  },
+  hunt: {
+    title: 'Organ Hunt',
+    sub: 'Find it on the 3D model, fast',
+    plate: 'organs',
+    solo: 'Hunt alone',
+    how: [
+      'A name appears. Turn the model and tap that structure.',
+      'Quick and clean finds score most.',
+      'Twelve targets, from whole organs down to the nephron.',
+    ],
+    load: () => import('./hunt.js'),
+  },
+  quiz: {
+    title: 'Quiz Clash',
+    sub: 'Fast questions, live leaderboard',
+    plate: 'limbic',
+    solo: 'Play alone',
+    how: ['Four answers, 20 seconds.', 'Right and fast scores most. Streaks add a bonus.', 'The host chooses the systems.'],
+    load: () => import('./quiz.js'),
+  },
+};
