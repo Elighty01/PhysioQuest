@@ -132,7 +132,11 @@ function glassMat() {
 const idMat = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   uniforms: { ...U, uKind: { value: 0 }, uId: { value: 0 } },
-  vertexShader: `${DEFORM} varying float vZ; void main(){ vec4 e=modelViewMatrix*vec4(deform(position),1.); vZ=-e.z; gl_Position=projectionMatrix*e; }`,
+  vertexShader: `${DEFORM} varying float vZ; void main(){ vec4 q=vec4(deform(position),1.);
+  #ifdef USE_INSTANCING
+    q=instanceMatrix*q;
+  #endif
+  vec4 e=modelViewMatrix*q; vZ=-e.z; gl_Position=projectionMatrix*e; }`,
   fragmentShader: `uniform float uId; varying float vZ; void main(){ float d=clamp(vZ/16.,0.,1.)*255.; gl_FragColor=vec4(uId/255.,floor(d)/255.,fract(d),1.); }`,
 });
 /* ---------- small shared pieces ---------- */
@@ -329,6 +333,36 @@ async function unpack(text) {
   const o = (await import('fflate')).gunzipSync(u);
   return o.buffer.slice(o.byteOffset, o.byteOffset + o.byteLength); // older phones
 }
+async function fetchText(url, onProgress) {
+  const stop = new AbortController();
+  let t;
+  const alive = () => {
+    clearTimeout(t);
+    t = setTimeout(() => stop.abort(), 30000);
+  }; // nothing at all for half a minute counts as failed
+  alive();
+  try {
+    const res = await fetch(url, { signal: stop.signal });
+    if (!res.ok) throw new Error('model ' + res.status);
+    const rd = res.body?.getReader?.();
+    if (!rd) return await res.text();
+    const chunks = [];
+    let total = 0,
+      got = 0;
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      alive();
+      total ||= +(new TextDecoder().decode(value.subarray(0, 60)).match(/"chars":(\d+)/)?.[1] || 6e5);
+      chunks.push(value);
+      got += value.length;
+      onProgress?.(Math.min(0.98, got / total));
+    }
+    return await new Blob(chunks).text();
+  } finally {
+    clearTimeout(t);
+  }
+}
 class Stage {
   constructor() {
     this.ok = false;
@@ -400,12 +434,30 @@ class Stage {
       this.lay = document.createElement('div');
       this.lay.className = 'tags';
       this.box.append(c, this.svg, this.lay);
+      // phones take the graphics away from pages in the background; most give them back by themselves
+      let shut = false;
       c.addEventListener('webglcontextlost', e => {
         e.preventDefault();
         this.lost = true;
+        clearTimeout(this.wake);
+        const look = async () => {
+          if (!this.lost || !this.host || this.failed) return;
+          if (document.hidden) return (this.wake = setTimeout(look, 2000));
+          shut = true;
+          const yes = await this.again('Your phone closed the 3D view to save memory.', 'Open it again', false);
+          shut = false;
+          if (yes) location.reload();
+        };
+        this.wake = setTimeout(look, 4000);
       });
       c.addEventListener('webglcontextrestored', () => {
         this.lost = false;
+        clearTimeout(this.wake);
+        if (shut) this.failed?.(false);
+        this.scene.environment = theatreLight(r); // it lived on the graphics card
+        this.idT = null;
+        this.tagT = 0;
+        this.kick();
       });
       this.ro = new ResizeObserver(() => this.size());
       this.io = new IntersectionObserver(e => {
@@ -439,6 +491,8 @@ class Stage {
   }
   unmount(host) {
     if (host && this.host !== host) return;
+    this.failed?.(false);
+    this.tok = {}; // whatever was still loading is no longer wanted
     this.listeners.pick = null;
     this.box?.remove();
     this.host = null;
@@ -489,24 +543,28 @@ class Stage {
       this.idT = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
       this.idB = new Uint8Array(W * H * 4);
     }
-    const ps = [...this.model.parts.values()],
+    const built = this.behaviour?.tap || [], // pieces the model builds itself: channels, filaments, blood cells
+      ps = [...this.model.parts.values(), ...built],
       old = [],
-      hid = [];
+      hid = [],
+      hide = c => {
+        hid.push([c, c.visible]);
+        c.visible = false;
+      };
     ps.forEach((p, i) => {
       p.id = i + 1;
     });
     this.model.group.children.forEach(c => {
-      if (!this.model.parts.has(c.name) || this.model.parts.get(c.name).mesh !== c) {
-        hid.push([c, c.visible]);
-        c.visible = false;
-      }
+      if (this.model.parts.get(c.name)?.mesh === c) return;
+      if (built.length && c === this.behaviour.group) c.traverse(o => o !== c && !built.some(b => b.mesh === o) && hide(o));
+      else hide(c);
     });
     ps.forEach(p => {
       old.push(p.mesh.material, p.mesh.visible);
-      if (p.mode !== 'solid' || p.glass) p.mesh.visible = false;
+      if (p.mode ? p.mode !== 'solid' || p.glass : false) p.mesh.visible = false;
       if (!p.idm) {
         p.idm = idMat.clone();
-        Object.assign(p.idm.uniforms, U, { uKind: { value: p.kind }, uId: { value: p.id } });
+        Object.assign(p.idm.uniforms, U, { uKind: { value: p.kind || 0 }, uId: { value: p.id } });
       }
       p.idm.uniforms.uId.value = p.id;
       p.mesh.material = p.idm;
@@ -560,28 +618,57 @@ class Stage {
       }
     return best;
   }
-  anchor(tags) {
-    const { W, H, B, ps } = this.idPass(),
-      acc = new Map();
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++) {
-        const id = B[(y * W + x) * 4];
-        if (!id) continue;
-        let a = acc.get(id);
-        if (!a) acc.set(id, (a = { n: 0, x: 0, y: 0 }));
-        a.n++;
-        a.x += x;
-        a.y += y;
+  /* where a label should point: well inside the largest visible piece of its part */
+  anchor(tags, { W, H, B }) {
+    const N = W * H,
+      id = i => B[i * 4],
+      deep = new Uint8Array(N), // steps to the edge of the part, up to 9
+      seen = new Uint8Array(N),
+      stack = new Int32Array(N);
+    for (let y = 0, i = 0; y < H; y++)
+      for (let x = 0; x < W; x++, i++) {
+        const k = id(i);
+        if (k) deep[i] = x && y && id(i - 1) === k && id(i - W) === k ? Math.min(9, 1 + Math.min(deep[i - 1], deep[i - W])) : 1;
       }
+    for (let y = H - 1, i = N - 1; y >= 0; y--)
+      for (let x = W - 1; x >= 0; x--, i--) {
+        const k = id(i);
+        if (k) deep[i] = x < W - 1 && y < H - 1 && id(i + 1) === k && id(i + W) === k ? Math.min(deep[i], 1 + Math.min(deep[i + 1], deep[i + W])) : 1;
+      }
+    const top = new Map(); // part id -> its largest piece
+    for (let s = 0; s < N; s++) {
+      const k = id(s);
+      if (!k || seen[s]) continue;
+      const piece = [];
+      let n = 1,
+        X = 0,
+        Y = 0;
+      stack[0] = s;
+      seen[s] = 1;
+      while (n) {
+        const i = stack[--n],
+          x = i % W;
+        piece.push(i);
+        X += x;
+        Y += (i - x) / W;
+        for (const [ok, j] of [
+          [x > 0, i - 1],
+          [x < W - 1, i + 1],
+          [i >= W, i - W],
+          [i < N - W, i + W],
+        ])
+          if (ok && !seen[j] && id(j) === k) {
+            seen[j] = 1;
+            stack[n++] = j;
+          }
+      }
+      if (piece.length > (top.get(k)?.piece.length || 0)) top.set(k, { piece, x: X / piece.length, y: Y / piece.length });
+    }
     for (const t of tags) {
-      let a = null,
-        id = 0;
+      let a = null;
       for (const p of t.ps) {
-        const q = acc.get(p.id);
-        if (q && (!a || q.n > a.n)) {
-          a = q;
-          id = p.id;
-        }
+        const q = top.get(p.id);
+        if (q && (!a || q.piece.length > a.piece.length)) a = q;
       }
       if (!a) {
         const p = t.ps.find(p => p.mode !== 'hidden');
@@ -592,54 +679,28 @@ class Stage {
         continue;
       }
       t.gone = false;
-      const mx = a.x / a.n,
-        my = a.y / a.n;
       let bs = 1e9,
-        bx = 0,
-        by = 0;
-      const same = (x, y) => x >= 0 && y >= 0 && x < W && y < H && B[(y * W + x) * 4] === id;
-      for (let y = 0; y < H; y++)
-        for (let x = 0; x < W; x++)
-          if (same(x, y)) {
-            let e = 0;
-            for (const [i, j] of [
-              [2, 0],
-              [-2, 0],
-              [0, 2],
-              [0, -2],
-            ])
-              if (!same(x + i, y + j)) e += 5;
-            const s = Math.hypot(x - mx, y - my) + e;
-            if (s < bs) {
-              bs = s;
-              bx = x;
-              by = y;
-            }
-          }
-      const k = (by * W + bx) * 4;
-      t.a = this.unproject(bx, by, W, H, ((B[k + 1] + B[k + 2] / 255) / 255) * 16);
+        b = 0;
+      for (const i of a.piece) {
+        const s = Math.hypot((i % W) - a.x, Math.floor(i / W) - a.y) - 6 * deep[i];
+        if (s < bs) {
+          bs = s;
+          b = i;
+        }
+      }
+      t.a = this.unproject(b % W, Math.floor(b / W), W, H, ((B[b * 4 + 1] + B[b * 4 + 2] / 255) / 255) * 16);
     }
   }
   async load(name, onProgress) {
     if (this.cache.has(name)) return this.cache.get(name);
+    const url = new URL(`../models/${MODELS[name].file || name}.json`, import.meta.url);
     const p = (async () => {
-      const url = new URL(`../models/${MODELS[name].file || name}.json`, import.meta.url),
-        res = await fetch(url);
-      if (!res.ok) throw new Error('model ' + res.status);
-      let total = 0,
-        got = 0;
-      const chunks = [],
-        rd = res.body?.getReader?.();
-      if (rd)
-        for (;;) {
-          const { done, value } = await rd.read();
-          if (done) break;
-          total ||= +(new TextDecoder().decode(value.subarray(0, 60)).match(/"chars":(\d+)/)?.[1] || 6e5);
-          chunks.push(value);
-          got += value.length;
-          onProgress?.(Math.min(0.98, got / total));
-        }
-      const buf = await unpack(rd ? await new Blob(chunks).text() : await res.text());
+      const text = await fetchText(url, onProgress).catch(async e => {
+        if (navigator.onLine === false) throw e;
+        await new Promise(r => setTimeout(r, 900));
+        return fetchText(url, onProgress); // a short dropout is common on mobile data
+      });
+      const buf = await unpack(text);
       const g = await this.loader.parseAsync(buf, '');
       g.scene.updateMatrixWorld(true);
       const M = MODELS[name],
@@ -694,21 +755,26 @@ class Stage {
     p.catch(() => this.cache.delete(name));
     return p;
   }
+  /* Resolves with the model once it is on the screen, or with null when something else was asked for meanwhile.
+     If the download fails, the picture says so and offers to try again. */
   async show(name, state = {}, onProgress) {
     if (!this.ok) return null;
+    this.failed?.(false);
     const tok = (this.tok = {});
     const first = this.model?.name !== name;
-    if (first) {
-      this.box.classList.add('busy');
-    }
     let m;
-    try {
-      m = await this.load(name, onProgress);
-    } catch (e) {
-      this.box.classList.remove('busy');
-      throw e;
+    while (!m) {
+      this.box.classList.toggle('busy', first);
+      try {
+        m = await this.load(name, onProgress);
+      } catch (e) {
+        console.warn('model', name, e);
+        if (tok !== this.tok) return null;
+        this.box.classList.remove('busy');
+        if (!(await this.again())) return null;
+      }
+      if (tok !== this.tok) return null;
     }
-    if (tok !== this.tok) return null;
     this.box.classList.remove('busy');
     if (first) {
       this.root.clear();
@@ -746,6 +812,37 @@ class Stage {
     this.kick();
     return m;
   }
+  again(text, label = 'Try again', net = true) {
+    return new Promise(done => {
+      const host = this.host;
+      if (!host) return done(false);
+      const box = document.createElement('div'),
+        p = document.createElement('p'),
+        b = document.createElement('button');
+      box.className = 'gl-fail';
+      box.setAttribute('role', 'alert');
+      p.textContent =
+        text ||
+        (navigator.onLine === false ? 'You are offline, so the 3D model could not load.' : 'The 3D model did not load. The connection may be weak.');
+      b.type = 'button';
+      b.className = 'btn red';
+      b.textContent = label;
+      box.append(p, b);
+      const end = v => {
+        removeEventListener('online', yes);
+        box.remove();
+        host.classList.remove('failed');
+        if (this.failed === end) this.failed = null;
+        done(v);
+      };
+      const yes = () => end(true);
+      b.onclick = yes;
+      if (net) addEventListener('online', yes);
+      this.failed = end;
+      host.classList.add('failed');
+      host.append(box);
+    });
+  } // a model did not arrive: wait for a tap, or for the connection to come back
   drawn() {
     return new Promise(r => {
       if (!this.host || document.hidden || this.lost) return r();
@@ -899,24 +996,99 @@ class Stage {
     this.tagT = 0;
     this.dirty = true;
   }
+  /* how much of the model lies under a rectangle of the screen: 0 is empty background, lit parts count most */
+  cover({ W, H, B, ps }) {
+    const S = new Float32Array((W + 1) * (H + 1)),
+      sx = W / this.w,
+      sy = H / this.h,
+      cl = (v, m) => Math.max(0, Math.min(m, Math.round(v)));
+    for (let y = 0; y < H; y++) {
+      let row = 0;
+      for (let x = 0; x < W; x++) {
+        const p = ps[B[((H - 1 - y) * W + x) * 4] - 1];
+        if (p) row += p.tHi ? 4 : p.tDim ? 0.5 : 1;
+        S[(y + 1) * (W + 1) + x + 1] = S[y * (W + 1) + x + 1] + row;
+      }
+    }
+    return (x, y, w, h) => {
+      const a = cl(x * sx, W),
+        b = cl((x + w) * sx, W),
+        c = cl(y * sy, H) * (W + 1),
+        d = cl((y + h) * sy, H) * (W + 1);
+      return (S[d + b] - S[c + b] - S[d + a] + S[c + a]) / Math.max(1, w * sx * h * sy);
+    };
+  }
+  /* a column of labels: each close to its part, none on top of another, and off the model where there is room */
+  stack(col, x, top, bot) {
+    col.sort((a, b) => a.y - b.y);
+    const STEP = 6,
+      n = Math.max(1, Math.floor((bot - top) / STEP) + 1),
+      best = [],
+      from = [];
+    let need = col.reduce((s, t) => s + t.hb + 5, -5);
+    const squeeze = need > bot - top; // more labels than room: just pile them up evenly
+    if (squeeze) {
+      let y = top;
+      const gap = (bot - top - need) / Math.max(1, col.length - 1);
+      for (const t of col) {
+        t.ly = y;
+        y += t.hb + 5 + gap;
+      }
+      return;
+    }
+    col.forEach((t, i) => {
+      best[i] = new Float32Array(n).fill(1e9);
+      from[i] = new Int16Array(n).fill(-1);
+      need -= t.hb + 5;
+      const lx = x(t);
+      let run = i ? 1e9 : 0,
+        ri = -1,
+        j = 0;
+      for (let k = 0; k < n; k++) {
+        const y = top + k * STEP;
+        if (y + t.hb + (i < col.length - 1 ? need + 5 : 0) > bot + 0.5) break;
+        if (i)
+          for (; j < n && top + j * STEP + col[i - 1].hb + 5 <= y; j++)
+            if (best[i - 1][j] < run) {
+              run = best[i - 1][j];
+              ri = j;
+            }
+        if (run >= 1e9) continue;
+        let c = Math.abs(y + t.hb / 2 - t.y) + 150 * this.under(lx, y, t.wb, t.hb);
+        if (t.ly !== undefined) c += 0.12 * Math.abs(y - t.ly);
+        for (const o of this.tags) if (o.a && o.x > lx - 6 && o.x < lx + t.wb + 6 && o.y > y - 5 && o.y < y + t.hb + 5) c += 45;
+        best[i][k] = run + c;
+        from[i][k] = ri;
+      }
+    });
+    let k = -1;
+    for (let i = col.length - 1; i >= 0; i--) {
+      if (k < 0) k = best[i].indexOf(Math.min(...best[i]));
+      col[i].ly = top + k * STEP;
+      k = from[i][k];
+    }
+  }
   placeTags(now) {
     if (!this.tags.length || !this.w) return;
     const w = this.w,
       h = this.h,
       v = new THREE.Vector3(),
-      moving = this.fly || this.follow;
-    const cs = this.camState().join();
-    if (!this.tagT || (now - this.tagT > (moving ? 380 : 520) && cs !== this.tagC)) {
+      moving = this.fly || this.follow,
+      mg = w < 520 ? 8 : 14,
+      cs = this.camState().join(),
+      fresh = !this.tagT || (now - this.tagT > (moving ? 380 : 520) && cs !== this.tagC);
+    if (fresh) {
       this.tagT = now;
       this.tagC = moving ? '' : cs;
-      for (const t of this.tags) if (t.sp) t.a = t.sp;
-      const need = this.tags.filter(t => !t.sp);
-      if (need.length) this.anchor(need);
+      const id = this.idPass(),
+        need = this.tags.filter(t => !t.sp);
+      if (need.length) this.anchor(need, id);
+      this.under = this.cover(id);
     }
     const L = [],
-      R = [],
-      mg = w < 520 ? 8 : 14;
+      R = [];
     for (const t of this.tags) {
+      if (t.sp) t.a = this.behaviour?.at?.(t.n) || t.sp;
       if (!t.a) {
         t.b.style.opacity = 0;
         continue;
@@ -929,14 +1101,19 @@ class Stage {
         t.wb = t.b.offsetWidth;
         t.hb = t.b.offsetHeight;
       }
-      (t.x < w * (0.5 + (this.px || 0)) ? L : R).push(t);
+      if (fresh || !t.side) (t.x < w * (0.5 + (this.px || 0)) ? L : R).push(t);
+      else (t.side > 0 ? R : L).push(t);
     }
-    if (L.length > R.length + 2) {
-      L.sort((a, b) => b.x - a.x);
-      while (L.length > R.length + 1) R.push(L.shift());
-    } else if (R.length > L.length + 2) {
-      R.sort((a, b) => a.x - b.x);
-      while (R.length > L.length + 1) L.push(R.shift());
+    if (fresh) {
+      if (L.length > R.length + 2) {
+        L.sort((a, b) => b.x - a.x);
+        while (L.length > R.length + 1) R.push(L.shift());
+      } else if (R.length > L.length + 2) {
+        R.sort((a, b) => a.x - b.x);
+        while (R.length > L.length + 1) L.push(R.shift());
+      }
+      for (const t of L) t.side = -1;
+      for (const t of R) t.side = 1;
     }
     const top = this.opt?.tagTop ?? 10,
       bot = h - (this.opt?.tagBottom ?? 10);
@@ -944,30 +1121,25 @@ class Stage {
       [0, L],
       [1, R],
     ]) {
-      col.sort((a, b) => a.y - b.y);
-      let y = top;
+      const at = t => (side ? w - mg - t.wb : mg);
+      if (fresh && col.length) this.stack(col, at, top, bot);
       for (const t of col) {
-        t.ly = Math.max(y, Math.min(t.y - t.hb / 2, bot - t.hb));
-        y = t.ly + t.hb + 5;
-      }
-      let over = y - 5 - bot;
-      for (let i = col.length - 1; i >= 0 && over > 0; i--) {
-        const t = col[i],
-          lim = i ? col[i - 1].ly + col[i - 1].hb + 5 : top,
-          s = Math.min(over, Math.max(0, t.ly - lim));
-        for (let j = i; j < col.length; j++) col[j].ly -= s;
-        over -= s;
-      }
-      for (const t of col) {
-        const x = side ? w - mg - t.wb : mg;
+        const x = at(t);
         t.sx = t.sx === undefined ? x : t.sx + (x - t.sx) * 0.25;
         t.sy = t.sy === undefined ? t.ly : t.sy + (t.ly - t.sy) * 0.25;
         t.b.style.transform = `translate(${t.sx.toFixed(1)}px,${t.sy.toFixed(1)}px)`;
         t.b.style.opacity = t.off ? 0.25 : 1;
         const ex = side ? t.sx - 3 : t.sx + t.wb + 3,
           ey = t.sy + t.hb / 2,
-          kx = ex + (side ? -10 : 10);
-        t.l.setAttribute('d', `M${ex.toFixed(1)} ${ey.toFixed(1)}L${kx.toFixed(1)} ${ey.toFixed(1)}L${t.x.toFixed(1)} ${t.y.toFixed(1)}`);
+          kx = ex + (side ? -10 : 10),
+          under = t.x > t.sx + 5 && t.x < t.sx + t.wb - 5; // the part is above or below its own label
+        t.l.setAttribute(
+          'd',
+          (under
+            ? `M${t.x.toFixed(1)} ${(t.y > ey ? t.sy + t.hb : t.sy).toFixed(1)}`
+            : `M${ex.toFixed(1)} ${ey.toFixed(1)}` + ((side ? t.x < kx : t.x > kx) ? `L${kx.toFixed(1)} ${ey.toFixed(1)}` : '')) +
+            `L${t.x.toFixed(1)} ${t.y.toFixed(1)}`,
+        );
         t.d.setAttribute('cx', t.x.toFixed(1));
         t.d.setAttribute('cy', t.y.toFixed(1));
       }

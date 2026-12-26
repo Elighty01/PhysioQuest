@@ -49,14 +49,33 @@ export function linkCloud(fn) {
   cloud = fn;
 }
 export function mergeCloud(o) {
-  if (!o || o.v !== 1) return;
+  if (merge(o)) save();
+}
+function merge(o) {
+  if (!o || o.v !== 1) return false;
   if ((o.xp || 0) > S.xp) S.xp = o.xp;
+  if ((o.cardN || 0) > (S.cardN || 0)) S.cardN = o.cardN;
+  for (const [i, v] of Object.entries(o.notes || {})) if (typeof v === 'string' && !S.notes[i]) S.notes[i] = v;
   for (const k of ['lessons', 'quiz', 'games', 'labs', 'badges', 'cards', 'days', 'ans'])
     for (const [i, v] of Object.entries(o[k] || {}))
       if (!(i in S[k]) || (typeof v === 'number' && v > S[k][i]) || v?.best > S[k][i]?.best) S[k][i] = v;
   if (!S.name && o.name) S.name = o.name;
-  save();
+  return true;
 }
+function clear() {
+  const b = blank();
+  for (const k of Object.keys(S)) delete S[k];
+  Object.assign(S, b);
+}
+// the same page open in two tabs: take over what the other one has just stored, so neither overwrites the other
+addEventListener('storage', e => {
+  if (e.key !== KEY || !e.newValue) return;
+  try {
+    const o = JSON.parse(e.newValue);
+    if (o?.v === 1 && !o.xp && !Object.keys(o.lessons || {}).length) clear(); // started over in the other tab
+    merge(o);
+  } catch {}
+});
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export function streak() {
   let n = 0;
@@ -128,7 +147,7 @@ export { check as checkBadges };
 /* spaced repetition: five boxes, 1, 3, 7, 16 and 35 days */
 const GAP = [0, 1, 3, 7, 16, 35];
 export const addCards = ids => {
-  for (const i of ids) S.cards[i] ||= { b: 1, d: Date.now() };
+  for (const i of ids) S.cards[i] ||= { b: 0, d: Date.now() };
   save();
 };
 export const due = () =>
@@ -136,8 +155,8 @@ export const due = () =>
     .filter(([, c]) => c.d <= Date.now())
     .map(([i]) => i);
 export function gradeCard(id, ok) {
-  const c = (S.cards[id] ||= { b: 1 });
-  c.b = ok ? Math.min(5, c.b + 1) : 1;
+  const c = (S.cards[id] ||= { b: 0 });
+  c.b = ok ? Math.min(5, c.b + 1) : 0;
   c.d = Date.now() + (ok ? GAP[c.b] * 864e5 : 6e4);
   S.cardN = (S.cardN || 0) + 1;
   save();
@@ -156,8 +175,6 @@ export function resetAll() {
   try {
     localStorage.removeItem(KEY);
   } catch {}
-  const b = blank();
-  for (const k of Object.keys(S)) delete S[k];
-  Object.assign(S, b);
+  clear();
   save(true);
 }

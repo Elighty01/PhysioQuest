@@ -162,7 +162,7 @@ In some people gluten from wheat, barley and rye makes the immune system attack 
 
 == liver | The chemical plant | 8 | gut
 > The liver has over 500 jobs, and can grow back after losing two thirds of itself.
-@ liver | live bile | focus liver gallbladder | labels liver gallbladder bile_duct
+@ liver | live bile | hide stomach colon jejunum ileum oesophagus | focus liver gallbladder | labels liver gallbladder
 ## First stop for everything you absorb
 Blood from the gut does not go straight to the heart. It goes to the [[liver]] first, through the [[portal vein]]. The liver checks the delivery: it stores sugar, handles amino acids, and makes many poisons harmless before the rest of the body sees them.
 ~ Customs at a harbour
@@ -172,7 +172,7 @@ Every container from the ships must pass through customs. Officers store some go
 - Repacking = Turning glucose into glycogen or fat
 - Destroying dangerous goods = Detoxifying drugs and ammonia
 ! Customs lets most things through unchanged. The liver changes nearly everything it touches. That is why many medicines must be given in a larger dose by mouth than by injection.
-@ liver | live bile | focus gallbladder bile_duct | labels gallbladder bile_duct
+@ liver | live bile | ghost liver | hide stomach colon jejunum ileum oesophagus | focus gallbladder bile_duct | labels gallbladder bile_duct duodenum
 ## Bile: soap made from cholesterol
 The liver makes about 700 mL of [[bile]] a day. Between meals the [[gallbladder]] stores and thickens it. When fat reaches the duodenum, the hormone **CCK** squeezes the gallbladder. Bile salts are used, taken back at the end of the ileum, and used again, several times a day.
 @ stomach | hide colon jejunum ileum rectum appendix | ghost liver | focus pancreas duodenum | labels pancreas duodenum
@@ -184,7 +184,7 @@ Into the same place the [[pancreas]] pours enzymes for everything you eat, toget
 - Gastrin
 - Insulin
 : CCK answers to fat and protein. It also slows the stomach and makes you feel full.
-@ body:belly | focus liver spleen | labels liver spleen
+@ body:kidneys | hide stomach small_intestine large_intestine muscles nerves | focus liver spleen | labels liver spleen
 ## What else it does
 It makes nearly all plasma proteins: [[albumin]], which holds water in the blood, and most clotting factors. It turns poisonous ammonia into [[urea]] for the kidneys to throw out. It stores iron and vitamins A, D and B12. It makes glucose when you fast.
 * The liver
@@ -205,7 +205,7 @@ Years of alcohol, viral hepatitis or fat turn soft tissue into scar: [[cirrhosis
 - The liver stores too few red cells
 - The blood holds too much vitamin C
 : Most clotting factors are made in the liver, some of them with vitamin K.
-?tap gallbladder | Tap the bag that stores bile.
+?tap gallbladder | Tap the bag that stores bile. | gut:liver | ghost liver | hide stomach colon jejunum ileum oesophagus
 : It holds about 50 mL, tucked under the liver.
 % recap
 - Everything absorbed, except fat, passes the liver first.

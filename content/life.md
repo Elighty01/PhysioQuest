@@ -9,7 +9,7 @@
 @ home | live swim | labels sperm_swarm ovum
 ## A cell stripped for travel
 A [[sperm]] is a package of DNA with an engine and a tail. The head carries 23 chromosomes under a cap of enzymes. The middle is packed with mitochondria. The tail beats. Everything else was thrown out.
-@ home | live swim | focus sperm_swarm
+@ home | live swim | focus sperm_swarm sperm | labels sperm_swarm
 ## A slow factory
 Sperm are made in the coiled [[seminiferous tubules]] of the testes. Stem cells divide, then split their chromosomes in half by [[meiosis]], then grow a tail. That takes about 70 days. Then they need another ten days or so in the epididymis to learn to swim.
 The factory needs to be 2 to 3 °C cooler than the body. That is why it hangs outside.
@@ -68,7 +68,7 @@ The growing follicles make [[oestrogen]]. It rebuilds the lining and holds FSH b
 @ ovary | live endo=0.7 follicle=1 egg=1 | focus ovary_l tube_l | labels ovary_l tube_l
 ## Day 14, more or less: release
 When oestrogen stays high for about two days, something unusual happens. It stops holding the pituitary back and starts driving it. [[LH]] shoots up, and about 36 hours after the surge begins the follicle bursts. That is [[ovulation]]. Positive feedback, with a clear end.
-@ home | live endo=1 follicle=0.5 | focus endometrium | labels endometrium ovary_l
+@ home | live endo=1 follicle=0.5 | focus endometrium ovary_l | labels endometrium ovary_l
 ## Days 15 to 28: waiting
 What is left of the follicle turns into the [[corpus luteum]] and makes [[progesterone]]. The lining becomes thick, soft and full of sugar. Body temperature rises by about half a degree. If no embryo arrives, the corpus luteum dies after about 14 days, hormones crash, and the lining is shed.
 ~ Preparing a guest room

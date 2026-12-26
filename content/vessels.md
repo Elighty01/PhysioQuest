@@ -84,7 +84,7 @@ If the shower turns weak, you can turn up the pump or close a few other taps. A 
 5. Heart rate and resistance rise
 6. Pressure returns to normal
 : All of it in about ten seconds.
-@ belly | focus kidney_l kidney_r adrenals | labels kidney_l adrenals
+@ kidneys | hide liver stomach small_intestine large_intestine spleen pancreas gallbladder bile_duct muscles nerves | focus kidney_l kidney_r adrenals | labels kidney_l adrenals
 ## Minutes, hours and days
 The baroreflex is fast, but it gets used to things. For the long run the kidneys rule. Low pressure makes them release [[renin]], which leads to **angiotensin II**, a powerful squeezer of vessels that also brings aldosterone and thirst. More salt and water, more blood volume, more pressure.
 * Blood pressure
@@ -175,7 +175,7 @@ Output cannot rise unless blood returns. Working legs squeeze their veins like a
 - It stays the same, because the heart does all the work
 - It rises, because the blood becomes thicker
 : So much muscle opens up that it outweighs the taps that close elsewhere.
-@ home | only heart arteries veins brain kidney_l kidney_r | ghost skin | live flow beat=125 breathe=22 | focus heart brain | nodim
+@ torso | only heart arteries veins brain kidney_l kidney_r | ghost skin | live flow beat=125 breathe=22 | focus heart brain | labels heart brain | nodim
 ## The bleed
 Now lose a litre. Less blood returns, so output falls. The baroreflex answers with a fast heart, and this time arterioles tighten almost **everywhere**, except in heart and brain. The skin is pale, cold and sweaty. Urine nearly stops. The pressure may look normal for a while. That is the trap.
 ~ A city in a drought

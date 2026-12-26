@@ -545,6 +545,8 @@ export const MODELS = {
       head: { dir: [0.35, -1, 0.1], at: [0, 0, 0.8], dist: 1.6 },
       torso: { dir: [0.1, -1, 0.04], at: [0, 0, 0.36], dist: 2.6 },
       neck: { dir: [0.1, -1, 0.05], at: [0, 0, 0.64], dist: 1.25 },
+      kidneys: { dir: [0.12, -1, 0.1], at: [0, 0, 0.27], dist: 1.25 },
+      glands: { dir: [0.1, -1, 0.04], at: [0, 0, 0.47], dist: 2.05 },
       back: [0.1, 1, 0.05],
     },
     build({ THREE, V, Flow, rbcGeometry, stage }) {
@@ -1169,7 +1171,7 @@ export const MODELS = {
     views: { home: [0.3, -1, 0.36], end: [1, -0.5, 0.2], near: { dir: [0.2, -1, 0.3], at: [0.022, 0, 0], dist: 1.7 } },
     spots: {
       thick_filament: [0.018, -0.0112, 0.0194],
-      thin_filament: [-0.045, -0.0056, 0.0226],
+      thin_filament: [0.046, -0.0056, 0.0226],
       z_disc: [0.066, -0.01, 0.02],
       m_line: [0, -0.004, 0.0194],
     },
@@ -1234,6 +1236,13 @@ export const MODELS = {
       lay(0);
       return {
         group: g,
+        tap: [
+          ['thick_filament', thick],
+          ['thin_filament', tl],
+          ['z_disc', zR],
+          ['z_disc', zL],
+          ['m_line', ml],
+        ].map(([name, mesh]) => ({ name, mesh })),
         state(l) {
           mode = l.slide;
         },
@@ -1267,6 +1276,7 @@ export const MODELS = {
       k: { dir: [0.2, -1, 0.28], at: [0.024, -0.014, 0], dist: 1.6 },
       na: { dir: [-0.15, -1, 0.3], at: [-0.05, -0.012, 0], dist: 1.6 },
       rec: { dir: [-0.1, -1, 0.34], at: [-0.032, 0.02, 0.004], dist: 1.7 },
+      relay: { dir: [-0.1, -1, -0.1], at: [-0.022, 0, 0.002], dist: 2 },
     },
     spots: {
       na_channel: [-0.05, -0.018, 0.018],
@@ -1274,7 +1284,7 @@ export const MODELS = {
       k_channel: [0.024, -0.018, 0.016],
       glut: [0.056, -0.01, 0.016],
       aquaporin: [0.004, 0.024, 0.012],
-      receptor: [-0.032, 0.022, 0.032],
+      receptor: [-0.032, 0.022, 0.025],
       lipid: [0.078, -0.026, 0.016],
       sodium: [-0.03, -0.01, 0.05],
       potassium: [0.04, -0.02, -0.046],
@@ -1360,7 +1370,12 @@ export const MODELS = {
       };
       return {
         group: g,
-        parts: PR,
+        tap: [
+          ...Object.entries(PR).map(([k, mesh]) => ({ name: k === 'na2' ? 'na_channel' : k, mesh })),
+          { name: 'g_protein', mesh: gp },
+          { name: 'lipid', mesh: L },
+        ],
+        at: n => (n === 'g_protein' ? gp.position.clone().add(V(0, 0, -0.007)) : null),
         state(l) {
           st = l;
           ion.visible = !!l.ions;
@@ -1455,8 +1470,13 @@ export const MODELS = {
     near: 1.1,
     proto: ['rbc', 'wbc', 'platelet', 'cells'],
     live: { flow: 1 },
-    views: { home: [0.62, -1, 0.34], end: { dir: [1, -0.35, 0.15], at: [0.06, 0, 0], dist: 1.7 }, side: [0.1, -1, 0.2] },
-    spots: { wbc: [0.09, -0.004, 0.002], cells: [0.08, 0.004, 0.006] },
+    views: {
+      home: [0.62, -1, 0.34],
+      end: { dir: [1, -0.35, 0.15], at: [0.06, 0, 0], dist: 1.7 },
+      cells: { dir: [0.8, -1, 0.35], at: [0.094, 0, 0], dist: 0.95 },
+      side: [0.1, -1, 0.2],
+    },
+    spots: { wbc: [0.066, 0.002, -0.0126], rbc: [0.08, 0.004, 0.006] },
     build({ THREE, V, Flow, model }) {
       const g = new THREE.Group(),
         G = n => model.parts.get(n).mesh,
@@ -1467,13 +1487,13 @@ export const MODELS = {
           return f;
         },
         r = mk(90, 'rbc', 0.0135, 11, 1),
-        w = mk(2, 'wbc', 0.01, 6, 5),
-        p = mk(18, 'platelet', 0.0165, 9, 9);
-      w.o.tumble = true;
-      [r, w, p].forEach(f => {
+        p = mk(18, 'platelet', 0.0165, 9, 9),
+        w = new THREE.Mesh(G('wbc').geometry, G('wbc').material); // one white cell, rolling along the wall by the opening
+      [r, p].forEach(f => {
         f.mesh.instanceColor = null;
         g.add(f.mesh);
       });
+      g.add(w);
       const fib = new THREE.InstancedMesh(
           new THREE.CylinderGeometry(0.00035, 0.00035, 1, 5),
           new THREE.MeshStandardMaterial({ color: 0xffe6b0, roughness: 0.6 }),
@@ -1491,6 +1511,7 @@ export const MODELS = {
         rad = 1,
         rg = 1,
         on = 1,
+        roll = 0,
         sd = 3;
       const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647,
         PP = Array.from({ length: 70 }, () => {
@@ -1512,6 +1533,13 @@ export const MODELS = {
       const wall = ['adventitia', 'media', 'elastic', 'intima'].map(G);
       return {
         group: g,
+        at: n => (n === 'wbc' && w.visible ? w.position : null),
+        tap: [
+          { name: 'rbc', mesh: r.mesh },
+          { name: 'wbc', mesh: w },
+          { name: 'platelet', mesh: p.mesh },
+          { name: 'platelet', mesh: plug },
+        ],
         state(l) {
           on = l.flow;
           goal = l.clot || 0;
@@ -1523,10 +1551,12 @@ export const MODELS = {
           wall.forEach(m => m.scale.set(1, 0.35 + 0.65 * rad, 0.35 + 0.65 * rad));
           r.mesh.scale.set(1, rad, rad);
           p.mesh.scale.copy(r.mesh.scale);
-          w.mesh.scale.copy(r.mesh.scale);
+          roll += dt * (on ? 0.5 : 0);
+          w.position.copy(V(0.066 + 0.0035 * Math.sin(roll), 0.002, 0.0055 - 0.0185 * rad));
+          w.rotation.z = w.position.x * -160;
+          w.visible = clot < 0.05;
           const k = on ? (1 - clot * 0.75) * Math.min(1.8, rad * rad * 1.0 + 0.1) : 0;
           r.update(dt, k);
-          w.update(dt, k);
           p.update(dt, k);
           PP.forEach((q, i) => {
             const s = Math.max(0.001, ease(clot * 2.2 - i / 70)) * 1.25;
@@ -1713,8 +1743,19 @@ export const MODELS = {
       const sp = spark(THREE, 0xfff2b0, 0.0011);
       g.add(sp);
       const lens = model.parts.get('lens').mesh,
-        iris = model.parts.get('iris'),
         lc = V(0.0387, -0.0907, 0.8084);
+      // the nerve ends behind the optic disc: anything of it that pokes into the eyeball is pushed back to the wall
+      const nerve = model.parts.get('optic_nerve').mesh.geometry.attributes.position,
+        mid = new THREE.Vector3(0.0387, 0.8094, 0.0822),
+        v = new THREE.Vector3();
+      for (let i = 0; i < nerve.count; i++) {
+        v.fromBufferAttribute(nerve, i).sub(mid);
+        if (v.length() < 0.0104) {
+          v.setLength(0.0104).add(mid);
+          nerve.setXYZ(i, v.x, v.y, v.z);
+        }
+      }
+      nerve.needsUpdate = true;
       let st = {},
         ac = 0;
       const draw = () => {

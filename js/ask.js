@@ -1,11 +1,11 @@
 // One question, five kinds: choice, true or false, number, put in order, and tap it on the 3D model.
-import { h, icon, btn, shuffle, rng, rich, S as T } from './ui.js';
+import { h, icon, btn, shuffle, rng, S as T } from './ui.js';
 import { S, gain, save } from './store.js';
 import { stage } from './stage.js';
-import { MODELS, partName } from './models.js';
+import { partName } from './models.js';
 import * as snd from './sound.js';
 const XP = 6;
-export function question(q, { onDone, n, quiet, seed } = {}) {
+export function question(q, { onDone, n, quiet, seed, tap } = {}) {
   const box = h('section.q', { 'aria-label': 'Question' }),
     out = h('div', { 'aria-live': 'polite' });
   let tries = 0,
@@ -138,12 +138,15 @@ export function question(q, { onDone, n, quiet, seed } = {}) {
     draw();
     box.append(title, ol, b, out);
   } else if (q.kind === 'tap') {
-    const model = q.model || q.lessonModel,
-      usable = stage.ok && stage.host && !stage.noTap;
-    if (!usable) {
-      const all = Object.keys(MODELS[model]?.kinds ? {} : {}),
-        names = [partName(q.part[0], model), ...shuffle(others(model, q.part), rng(q.key)).slice(0, 3)];
-      return question({ ...q, kind: 'choice', q: q.q.replace(/^Tap /, 'Which is '), opts: names, right: names[0] }, { onDone, n, quiet });
+    const model = q.model,
+      look = { ...q.s, model: undefined };
+    if (!tap) {
+      // no model on this page, or no 3D on this device: ask the same thing as a choice
+      const names = [partName(q.part[0], model), ...shuffle(others(model, q.part), rng(q.key)).slice(0, 3)];
+      return question(
+        { ...q, kind: 'choice', q: q.q.replace(/^Tap /, 'Which is ').replace(/\.$/, '?'), opts: names, right: names[0] },
+        { onDone, n, quiet },
+      );
     }
     const msg = h('p.muted', 'Turn the model and tap your answer.'),
       start = btn(
@@ -158,7 +161,7 @@ export function question(q, { onDone, n, quiet, seed } = {}) {
             stage.asking = null;
           };
           stage.asking = end;
-          stage.show(model, { view: 'home', labels: [] }).catch(() => {});
+          stage.show(model, { ...look, labels: [], focus: [] }).catch(() => {});
           stage.host.scrollIntoView?.({ block: 'nearest' });
           stage.listeners.pick = nm => {
             if (!nm) return;
@@ -168,7 +171,7 @@ export function question(q, { onDone, n, quiet, seed } = {}) {
               end();
               start.remove();
               msg.remove();
-              stage.set({ focus: [nm], labels: [nm] });
+              stage.set({ ...look, view: null, focus: [nm], labels: [nm] });
               finish(true);
             } else {
               tries++;
@@ -178,7 +181,7 @@ export function question(q, { onDone, n, quiet, seed } = {}) {
                 end();
                 start.remove();
                 msg.remove();
-                stage.set({ focus: q.part, labels: q.part });
+                stage.set({ ...look, view: null, focus: q.part, labels: q.part });
                 tries = 0;
                 finish(false, 'It is lit up on the model now.');
               }

@@ -161,7 +161,7 @@ In some people a shock sets off a strong burst of vagal activity while sympathet
 
 == memory | Moving, remembering, sleeping | 9 | brain
 > Someone who cannot form a single new memory can still learn to ride a bicycle. Memory is more than one thing.
-@ home | focus motor_cortex cerebellum basal_ganglia | labels motor_cortex cerebellum | nodim
+@ home | ghost frontal_lobe parietal_lobe temporal_lobe occipital_lobe sensory_cortex insula cingulate white_matter | focus motor_cortex cerebellum basal_ganglia | labels motor_cortex cerebellum basal_ganglia
 ## Making a smooth movement
 You reach for a cup. The frontal lobe forms the plan. The [[basal ganglia]] release that one movement and hold back all the others. The motor cortex sends the command. The [[cerebellum]] compares what is happening with what was meant, and corrects it on the way.
 @ home | only basal_ganglia thalamus midbrain cerebellum | ghost frontal_lobe parietal_lobe temporal_lobe occipital_lobe motor_cortex sensory_cortex | focus basal_ganglia | labels basal_ganglia midbrain

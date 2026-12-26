@@ -1,8 +1,8 @@
 // Experiments on your own body. Nothing is recorded except your best results, on this device.
-import { h, btn, S as T, clamp, pickOne, shuffle, icon } from '../ui.js';
+import { h, btn, S as T, pickOne, icon } from '../ui.js';
 import { S, save, once } from '../store.js';
 import * as snd from '../sound.js';
-import { loop } from './kit.js';
+
 const note = (k, v, low = true) => {
   S.self ||= {};
   if (S.self[k] == null || (low ? v < S.self[k] : v > S.self[k])) S.self[k] = v;

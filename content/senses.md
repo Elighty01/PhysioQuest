@@ -28,7 +28,7 @@ A camera has a front lens, an opening that widens in the dark, and a sensor at t
 @ home | live light | focus macula retina | labels macula retina
 ## Rods and cones
 The retina has two kinds of light cells. About 120 million **rods** work in dim light but see only shades of grey. About 6 million **cones** need brighter light and give colour and detail. Cones crowd into the [[fovea]], the pinpoint you aim at anything you want to see clearly.
-@ back | focus optic_disc optic_nerve | labels optic_disc optic_nerve
+@ home | zoom 1.3 | focus optic_disc optic_nerve | labels optic_disc optic_nerve macula
 ## The blind spot
 Nerve fibres gather and leave at the [[optic disc]]. There is no room for light cells there, so each eye has a blind spot. You do not notice, because the other eye covers it and your brain fills in the rest.
 @ brain:medial | half r | focus optic_pathway occipital_lobe thalamus | labels occipital_lobe thalamus
@@ -120,7 +120,7 @@ Different endings hear different things. Some respond to a light brush, some to 
 @ front | focus nerve_endings | labels nerve_endings
 ## Getting used to it
 Many receptors shout when something changes and then go quiet. That is [[adaptation]]. You stop feeling your clothes a minute after dressing. Pain receptors hardly adapt at all, and that is deliberate.
-@ body:home | only brain spinal_cord nerves | hide none | ghost skin | live nerve=1 | focus spinal_cord brain
+@ body:torso | only brain spinal_cord nerves | hide none | ghost skin | live nerve=1 | focus spinal_cord brain | labels brain spinal_cord
 ## Two roads to the brain
 Fine touch and body position travel up the **back** of the spinal cord on the same side and cross in the medulla. Pain and temperature cross **at once** and climb on the other side. So an injury to one half of the cord removes touch on the same side and pain on the opposite side.
 ~ Two roads from the village
@@ -165,7 +165,7 @@ Sensors in muscles, tendons and joints tell the brain where every limb is. Peopl
 
 == smell | Smell, taste and flavour | 7 | brain
 > Hold your nose and eat a piece of apple, then a piece of raw onion. You will struggle to tell them apart.
-@ medial | half r | focus olfactory | labels olfactory
+@ medial | half r | only olfactory | ghost frontal_lobe parietal_lobe temporal_lobe occipital_lobe corpus_callosum thalamus pons medulla cerebellum | focus olfactory | labels olfactory
 ## Five tastes, thousands of flavours
 The tongue knows only five things: **sweet, sour, salty, bitter and umami** (the savoury taste of broth). Everything else you call flavour is smell, drifting up from the back of your mouth into your nose.
 @ below | focus olfactory | labels olfactory
@@ -177,7 +177,7 @@ With 400 keys you can play far more than 400 tunes, because each chord is a diff
 - A chord = One smell
 - Recognising the song = The brain naming it
 ! Keys do not wear out in a few weeks. Smell neurons do. They are among the few nerve cells that are replaced throughout life.
-@ medial | half r | focus olfactory amygdala hippocampus | labels amygdala hippocampus olfactory
+@ medial | half r | only olfactory amygdala hippocampus thalamus | ghost frontal_lobe parietal_lobe temporal_lobe occipital_lobe | focus olfactory amygdala hippocampus | labels amygdala hippocampus olfactory
 ## Straight to memory
 Every other sense stops at the thalamus first. Smell goes directly to the cortex, next door to the [[amygdala]] and [[hippocampus]]. That is why one breath of a certain soap can bring back a whole kitchen from your childhood.
 ? Why does food seem tasteless when you have a cold?

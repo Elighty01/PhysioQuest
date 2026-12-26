@@ -1,7 +1,7 @@
 // Lets the website open without internet after the first visit.
 // Models, pictures, fonts and libraries come from the saved copy first: raise the number in V when you replace one of them.
 // Everything else (pages, code, lessons) comes from the network first, so your edits show at once.
-const V = 'pq-1',
+const V = 'pq-2',
   BIG = /\/(models|plates|fonts|vendor)\//,
   HERE = new URL('./', self.location).href;
 

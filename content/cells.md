@@ -27,7 +27,7 @@ You set 24 °C. The room warms, the sensor notices, the cooler comes on, the roo
 - Your blood gets still more dilute
 - You stop sweating completely
 : The extra water dilutes your blood, and passing dilute urine undoes that change. The response opposes the disturbance.
-@ torso | focus pancreas kidney_l kidney_r liver | labels pancreas kidney_l liver
+@ kidneys | hide stomach small_intestine large_intestine spleen muscles nerves | focus pancreas kidney_l kidney_r liver | labels pancreas kidney_l liver
 ## Steady does not mean still
 Nothing is held at one exact number. Blood sugar rises after a meal and falls overnight. Body temperature is about half a degree lower at dawn than in the evening. A healthy value wanders gently around its set point, like a cyclist who stays upright by constantly making small corrections.
 @ belly | focus pelvis | nodim
@@ -91,7 +91,7 @@ Guests drift towards the hall where more people are gathered. The doors let gues
 - Nothing, because water is harmless
 - They change blood group
 : Pure water is hypotonic. Water rushes into the cells. This is why drips contain salt or sugar.
-@ vessel:home | live flow | labels cells
+@ vessel:home | live flow | labels rbc
 ## What a drip really does
 **Normal saline** (0.9% salt) matches the body, so it is [[isotonic]]. It stays outside cells and shares itself between plasma and interstitial fluid: of one litre, only about a quarter stays in the blood vessels.
 **5% glucose** is isotonic in the bag, but cells quickly take up the sugar. What remains behaves like pure water and spreads through every room in the house.
@@ -180,7 +180,7 @@ Cells talk by releasing chemicals. It only works if the listener has the right [
 @ body:home | live flow beat=75 | only heart arteries veins brain | ghost skin
 ## Near, far and private
 A message to the neighbours is [[paracrine]]. A message posted into the blood for distant organs is [[endocrine]]. A private line, one cell touching the next across a tiny gap, is [[synaptic]]. The chemistry is the same. What differs is distance and speed.
-@ rec | focus receptor g_protein | live signal ions | labels receptor g_protein
+@ relay | focus receptor g_protein | live signal ions | labels receptor g_protein
 ## The relay inside
 Most messengers never enter the cell. The receptor changes shape and wakes a [[G protein]] on the inner side. The G protein runs along the membrane and switches on an enzyme. The enzyme makes many copies of a [[second messenger]] such as **cyclic AMP**, which spreads the news.
 Each step multiplies the signal. One receptor wakes many G proteins, one enzyme makes thousands of cyclic AMP molecules, and each of those keeps more enzymes busy. This is [[amplification]].

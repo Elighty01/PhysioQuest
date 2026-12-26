@@ -1,11 +1,11 @@
 // The live classroom. Everything shared travels as small pieces of state, so late arrivals see the lesson as it is now.
-import { h, $, put, icon, btn, chip, face, toast, sheet, ask, S as T, shuffle, clamp, AV, plate, pickOne } from '../ui.js';
+import { h, put, icon, btn, chip, face, toast, sheet, ask, S as T, shuffle, plate, pickOne } from '../ui.js';
 import { S, save } from '../store.js';
 import { net, openRoom, newCode, cleanCode, onClaude, caps, uid, myName } from '../net.js';
 import { stage } from '../stage.js';
-import { MODELS, partName, partInfo } from '../models.js';
+import { partName, partInfo } from '../models.js';
 import { GAMES } from '../games/index.js';
-import { quizPool, MODULES, findQ } from '../content.js';
+import { quizPool } from '../content.js';
 import * as snd from '../sound.js';
 export function roomPanel({ compact } = {}) {
   const box = h('div.box', { style: { background: 'var(--drape2)', color: 'var(--bone)' } });

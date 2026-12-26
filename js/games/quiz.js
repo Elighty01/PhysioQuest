@@ -1,5 +1,5 @@
 // Quiz Clash. In a room the host’s device sets the pace; every device scores itself.
-import { h, icon, btn, chip, shuffle, rng, S as T, clamp, plate } from '../ui.js';
+import { h, icon, btn, chip, shuffle, rng, S as T, clamp } from '../ui.js';
 import { quizPool, findQ, MODULES } from '../content.js';
 import { hud, frame } from './kit.js';
 import * as snd from '../sound.js';

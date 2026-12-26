@@ -1,4 +1,4 @@
-import { h, icon, btn, shuffle, plate, put, S as T } from '../ui.js';
+import { h, icon, btn, shuffle, put, S as T } from '../ui.js';
 import { loadModule } from '../content.js';
 import { S, save, gain } from '../store.js';
 import { question } from '../ask.js';

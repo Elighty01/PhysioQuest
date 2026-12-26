@@ -1,9 +1,9 @@
 // The lesson reader. The 3D model stays in view and acts out each step as you scroll to it.
-import { h, $, $$, icon, btn, chip, P, S as T, rich, sheet, toast, plate, reduced } from '../ui.js';
+import { h, $$, icon, btn, chip, P, S as T, rich, sheet, toast, plate, reduced } from '../ui.js';
 import { stage } from '../stage.js';
-import { MODELS, partInfo, partName } from '../models.js';
-import { loadModule, MODULES, plainText } from '../content.js';
-import { S, once, save, addCards, gain } from '../store.js';
+import { partInfo } from '../models.js';
+import { loadModule, MODULES, plainText, missing } from '../content.js';
+import { S, save, addCards, gain } from '../store.js';
 import { question } from '../ask.js';
 import { reader, ai, askTutor, aiError } from '../tutor.js';
 import { LABS } from '../labs/index.js';
@@ -12,7 +12,7 @@ export async function view({ mod: m, id }) {
   const M = await loadModule(m),
     i = M.lessons.findIndex(l => l.id === id),
     L = M.lessons[i];
-  if (!L) throw new Error('No such lesson');
+  if (!L) throw missing('lesson ' + id);
   const nxt = M.lessons[i + 1],
     nm = MODULES[MODULES.findIndex(x => x.id === m) + 1];
   let labels = true,
@@ -95,7 +95,7 @@ export async function view({ mod: m, id }) {
     else if (b.t === 'mistake')
       body.push(h('section.box.mistake', h('h3', icon('close', 24), h('span', 'Easy to get wrong: ', T(b.title))), prose(b.text)));
     else if (b.t === 'deeper') body.push(h('details.deep', h('summary', icon('layers', 24), T(b.title), icon('down', 22)), h('div', prose(b.text))));
-    else if (b.t === 'q') body.push(question({ ...b, lessonModel: L.model }));
+    else if (b.t === 'q') body.push(question(b, { tap: !S.set.saver && stage.init() }));
     else if (b.t === 'link') {
       const x = b.kind === 'lab' ? LABS[b.id] : GAMES[b.id];
       if (x)
@@ -206,7 +206,7 @@ export async function view({ mod: m, id }) {
       still.style.opacity = 1;
     }
   }
-  let io, sc;
+  let sc;
   const choose = () => {
     const wide = innerWidth >= 900,
       line = wide ? innerHeight * 0.42 : st.getBoundingClientRect().bottom + (innerHeight - st.getBoundingClientRect().bottom) * 0.42;
@@ -282,7 +282,6 @@ export async function view({ mod: m, id }) {
           })
         ) {
           load.remove();
-          stage.noTap = true;
           return;
         }
         choose();
@@ -302,7 +301,8 @@ export async function view({ mod: m, id }) {
           },
           { icon: 'body' },
         );
-        b.style.cssText = 'position:absolute;left:50%;bottom:22px;translate:-50% 0;z-index:4;white-space:nowrap;background:var(--bone);color:var(--drape3)';
+        b.style.cssText =
+          'position:absolute;left:50%;bottom:22px;translate:-50% 0;z-index:4;white-space:nowrap;background:var(--bone);color:var(--drape3)';
         st.append(b);
         load.style.opacity = 0;
       } else run();

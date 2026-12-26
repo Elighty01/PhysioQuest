@@ -1,5 +1,5 @@
-import { h, icon, btn, plate, S as T, P } from '../ui.js';
-import { MODULES, mod, loadModule } from '../content.js';
+import { h, icon, plate, S as T } from '../ui.js';
+import { MODULES, mod, loadModule, missing } from '../content.js';
 import { S, done } from '../store.js';
 import { card, nextLesson } from './body.js';
 import { LABS } from '../labs/index.js';
@@ -52,7 +52,7 @@ async function list() {
 const beatPath = i => ['M0 50H22l6-8 6 8h6l5 10 9-52 9 66 6-16h9', 'M0 50H20l6-9 6 9h8l5 8 9-46 9 60 6-14h9'][i % 2];
 async function modulePage(id) {
   const m = mod(id);
-  if (!m) throw new Error('No module');
+  if (!m) throw missing('module ' + id);
   const M = await loadModule(id),
     isDone = l => S.lessons[l.key]?.done,
     now = M.lessons.find(l => !isDone(l)),

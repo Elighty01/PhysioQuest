@@ -1,7 +1,8 @@
-import { h, icon, plate, btn, toast } from '../ui.js';
+import { h, icon, plate } from '../ui.js';
 import { LABS } from '../labs/index.js';
-import { S, once, save } from '../store.js';
+import { S, once } from '../store.js';
 import { stage } from '../stage.js';
+import { missing } from '../content.js';
 import { partInfo } from '../models.js';
 export async function view(r) {
   if (r.v === 'labs')
@@ -26,12 +27,20 @@ export async function view(r) {
         ),
       ),
     };
-  const L = LABS[r.id];
-  if (!L) throw new Error('No lab');
+  const L = Object.hasOwn(LABS, r.id) && LABS[r.id];
+  if (!L) throw missing('lab ' + r.id);
   const lab = (await L.load()).labs[r.id]();
   once('labs', r.id, 10, 'new lab');
   const st = L.model && h('div.stage', plate(L.plate, '', 'still'), h('div.load', h('i')));
-  let info;
+  let info,
+    on = false,
+    gone = false;
+  const begin = () => {
+    if (gone) return; // the reader left before the model arrived
+    if (on) lab.stop?.();
+    on = true;
+    lab.start?.();
+  };
   const node = h(
     'div.lab' + (L.model ? '' : '.flat'),
     st,
@@ -57,6 +66,7 @@ export async function view(r) {
     node,
     mounted() {
       const go = () => {
+        begin(); // numbers and graphs at once; the model joins in when it arrives
         if (
           st &&
           stage.mount(st, {
@@ -83,19 +93,19 @@ export async function view(r) {
               if (i) i.style.width = p * 100 + '%';
             })
             .then(m => {
-              if (m) {
-                st.querySelector('.still')?.remove();
-                st.querySelector('.load')?.remove();
-                lab.start?.();
-              } else lab.start?.();
+              if (!m) return;
+              st.querySelector('.still')?.remove();
+              st.querySelector('.load')?.remove();
+              begin();
             })
-            .catch(() => lab.start?.());
-        } else lab.start?.();
+            .catch(e => console.error(e));
+        } else st?.querySelector('.load')?.remove();
       };
       go();
     },
     cleanup() {
-      lab.stop?.();
+      gone = true;
+      if (on) lab.stop?.();
       st && stage.unmount(st);
     },
   };

@@ -25,7 +25,7 @@ Water seeps through the wall of an unglazed pot and evaporates outside. The wate
 - Humid air contains less oxygen
 - The heart beats more slowly
 : Without evaporation there is hardly any way to lose heat once the air is as warm as the skin.
-@ front | live heat=-1 | focus hair hair_muscle fat | labels hair_muscle fat hair
+@ front | live heat=-1 | ghost dermis epidermis | hide sweat_gland nerve_endings | focus hair hair_muscle fat | labels hair_muscle fat hair
 ## Too cold
 Skin vessels narrow and keep warm blood deep inside. Hairs stand up, a memory of the days when we had fur. If that is not enough, muscles [[shiver]], and all their energy becomes heat. Babies cannot shiver. They burn [[brown fat]] between the shoulder blades.
 @ body:head | focus brain | labels brain
@@ -60,7 +60,7 @@ Over one to two weeks in a hot place you begin to sweat earlier and more, the sw
 
 == run | What happens when you run | 8 | body
 > The gun goes. In the next sixty seconds every organ you have studied changes gear.
-@ home | hide nerves | live flow beat=95 breathe=18 | focus heart brain | labels heart brain
+@ torso | hide nerves | live flow beat=95 breathe=18 | focus heart brain | labels heart brain
 ## Before you move
 Your brain does not wait. Sympathetic drive rises on the starting line, the vagus lets go, and the heart speeds up. This is [[feed-forward]]: the body prepares for what is about to happen.
 @ home | hide nerves | live flow beat=150 breathe=30 | focus muscles | labels muscles
@@ -81,7 +81,7 @@ Now everything fits together. Muscle takes up to 85% of the blood. The heart pum
 - The number of red cells passing the lungs unloaded
 - The strength of the diaphragm
 : Lungs have a reserve. The heart does not.
-@ torso | focus liver pancreas adrenals | labels liver adrenals pancreas
+@ kidneys | hide stomach small_intestine large_intestine spleen pancreas muscles nerves | focus liver adrenals | labels liver adrenals
 ## Keeping the fuel coming
 Insulin falls, while glucagon, adrenaline and cortisol rise. The liver releases sugar as quickly as muscle burns it, and fat stores open. At an easy pace you burn mostly fat, at high speed mostly sugar.
 * From rest to a hard run
@@ -118,7 +118,7 @@ Air holds 21% oxygen everywhere. What falls with height is the **pressure**. At 
 @ chest | live beat=100 breathe=26 depth=1.6 flow | focus lung_l lung_r heart brain
 ## The first hours
 The carotid bodies sense low oxygen and make you breathe harder. This washes out carbon dioxide and turns the blood alkaline, which in turn holds breathing back. The heart beats faster. You sleep badly and have a headache: the brain is short of oxygen and its vessels widen.
-@ belly | focus kidney_l kidney_r | labels kidney_l kidney_r
+@ kidneys | hide liver stomach small_intestine large_intestine spleen pancreas gallbladder bile_duct muscles nerves | focus kidney_l kidney_r | labels kidney_l kidney_r
 ## The first weeks
 The kidneys solve the puzzle. They throw out bicarbonate, pH returns to normal, and you can breathe harder. They also release erythropoietin, and red cells rise over weeks. Red cells make more of a molecule called 2,3-BPG, which helps haemoglobin let go in the tissues.
 ~ A town with a poor road
@@ -174,10 +174,10 @@ Look again. The pulse is fast, and the two pressure numbers are close together. 
 - His blood has become too thick to flow
 - Bleeding makes the vessel walls loose and very wide
 : Less blood per beat lowers the top number. High resistance holds up the bottom one. A narrow pulse pressure is an early alarm.
-@ belly | focus spleen liver | labels spleen liver
+@ kidneys | hide stomach small_intestine large_intestine muscles nerves | focus spleen liver | labels spleen liver
 ## What you do, and why
 Oxygen, two wide drips, blood ordered, a surgeon called. An ultrasound shows fluid around the [[spleen]], a soft organ full of blood that tears easily. Fluids and red cells refill the tank. But only stopping the leak will save him.
-@ body:belly | focus pancreas liver kidney_l kidney_r | labels pancreas kidney_l | live beat=118 breathe=32 depth=1.7
+@ body:kidneys | hide stomach small_intestine large_intestine spleen muscles nerves | focus pancreas liver kidney_l kidney_r | labels pancreas liver kidney_l | live beat=118 breathe=32 depth=1.7
 ## 03:20, the student
 Amina is 19. She has been thirsty for weeks and has lost weight. Tonight she is drowsy, vomiting, and breathing deeply and fast. Her breath smells of fruit. Sugar 31 mmol/L, pH 7.08, bicarbonate 7, carbon dioxide 18.
 ? A drowsy woman with untreated type 1 diabetes breathes deeply and fast. What is that breathing for?
@@ -186,7 +186,7 @@ Amina is 19. She has been thirsty for weeks and has lost weight. Tonight she is 
 - Cooling her body by evaporation
 - Nothing: she is only frightened
 : No insulin, so fat is burned and acids build up. The lungs try to rescue the pH.
-@ belly | focus kidney_l kidney_r | labels kidney_l | live beat=118 breathe=32 depth=1.7
+@ kidneys | hide liver stomach small_intestine large_intestine spleen pancreas gallbladder bile_duct muscles nerves | focus kidney_l kidney_r | labels kidney_l | live beat=118 breathe=32 depth=1.7
 ## Follow the chain
 No insulin: sugar cannot enter cells and climbs in the blood. Sugar spills into urine and drags water along, so she is dry. Fat turns into ketone acids. Potassium leaks out of the cells and is lost in urine. She needs fluid, insulin and, watched closely, potassium. Insulin will push potassium back into the cells, and the blood level can crash.
 ~ One loose thread

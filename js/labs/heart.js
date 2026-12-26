@@ -1,6 +1,6 @@
 import { h, chip, btn, clamp, S as T, shuffle, pickOne } from '../ui.js';
 import { slider, reads, scope, plot, legend, missions, loop, C } from './kit.js';
-import { wiggers, ecg } from '../physio.js';
+import { wiggers } from '../physio.js';
 import { stage } from '../stage.js';
 import * as snd from '../sound.js';
 import { gain } from '../store.js';

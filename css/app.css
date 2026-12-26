@@ -529,6 +529,11 @@ main.paper {
   white-space: nowrap;
   flex: none;
 }
+.row > .chip {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
 .chip[aria-pressed='true'] {
   background: var(--bone);
   color: var(--drape3);
@@ -551,6 +556,9 @@ main.paper {
   margin-inline: -16px;
   padding: 4px 16px;
   scroll-snap-type: x proximity;
+}
+.vit .scroll {
+  margin-inline: 0;
 }
 .scroll > * {
   scroll-snap-align: center;
@@ -728,8 +736,31 @@ input[type='range']::-moz-range-thumb {
   background: var(--hot);
   width: 0;
 }
+.gl-fail {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(300px, 86%);
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  text-align: center;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #022c2ce6;
+  color: #f6f4ec;
+}
+.gl-fail p {
+  margin: 0;
+}
+.failed .load {
+  display: none;
+}
 .stage .still {
   position: absolute;
+  pointer-events: none; /* it only fades out: touches must reach the 3D model underneath */
   inset: 0;
   width: 100%;
   height: 100%;

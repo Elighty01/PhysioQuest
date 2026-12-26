@@ -44,7 +44,7 @@ You can lose about half your filtration before it leaves the normal range. The f
 Clearance is the volume of plasma completely cleaned of a substance each minute: urine concentration × urine flow ÷ plasma concentration. For a substance that is filtered but neither taken back nor added, such as inulin, clearance equals GFR. Creatinine comes close.
 ?num Urine flow is 1 mL/min. Inulin is 120 mg/mL in urine and 1 mg/mL in plasma. What is the GFR, in mL/min? | 120 | 1 | mL/min
 : 120 × 1 ÷ 1 = 120.
-?tap glomerulus nephron | Tap the knot of capillaries where filtering happens. | nephron
+?tap glomerulus | Tap the knot of capillaries where filtering happens. | nephron:home
 : High pressure on one side, a cup on the other.
 % recap
 - Filter everything small, then take back what is wanted.
@@ -166,7 +166,7 @@ $ lab nephron Turn ADH up and down
 @ glom | live filter | focus afferent dct glomerulus | labels afferent dct
 ## The kidney’s own pressure gauge
 Where the distal tubule touches its own glomerulus, there is a sensor. If pressure or salt is low, cells in the afferent arteriole release [[renin]].
-@ body:belly | focus kidney_l kidney_r adrenals liver | labels kidney_l adrenals liver
+@ body:kidneys | hide stomach small_intestine large_intestine spleen pancreas muscles nerves | focus kidney_l kidney_r adrenals liver | labels kidney_l adrenals liver
 ## The rescue chain
 Renin cuts a liver protein to make angiotensin I. An enzyme in the lungs and vessels, **ACE**, turns it into [[angiotensin II]]. This squeezes vessels, makes you thirsty, and tells the adrenals to release [[aldosterone]], which saves salt. Pressure rises, and renin falls again.
 ~ A village water committee

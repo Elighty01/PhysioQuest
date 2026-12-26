@@ -1,6 +1,6 @@
-import { h, icon, btn, chip, face, AV, toast, ask, sheet, S as T, plate, shuffle } from '../ui.js';
-import { S, save, rank, streak, done, BADGES, today, due, gradeCard, exportData, importData, resetAll, RANKS } from '../store.js';
-import { MODULES, loadModule, findQ } from '../content.js';
+import { h, icon, btn, chip, face, AV, toast, ask, sheet, S as T, shuffle } from '../ui.js';
+import { S, save, rank, streak, done, BADGES, today, due, gradeCard, exportData, importData, resetAll } from '../store.js';
+import { MODULES, findQ } from '../content.js';
 import { head } from '../main.js';
 import { onClaude } from '../net.js';
 import * as snd from '../sound.js';

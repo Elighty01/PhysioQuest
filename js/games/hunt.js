@@ -3,7 +3,7 @@ import { stage } from '../stage.js';
 import { hud, frame } from './kit.js';
 import { partName, partInfo } from '../models.js';
 import * as snd from '../sound.js';
-const SETS = [
+export const SETS = [
   [
     'body',
     { only: null },
@@ -76,7 +76,6 @@ export function start(ctx) {
   ask.append(a, sub);
   ctx.root.append(ask);
   if (!stage.mount(ctx.root, { tagTop: 90, tagBottom: 130, onPick: tap })) return ctx.no3d();
-  stage.noTap = false;
   stage.pan(0, -0.02);
   let i = -1,
     t = 0,

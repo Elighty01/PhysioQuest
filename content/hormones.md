@@ -6,7 +6,7 @@
 
 == post | Messages in the blood | 8 | pituitary
 > A gland the size of a pea hangs under your brain and decides how tall you grow, when you mature and how much you pee.
-@ body:home | only thyroid adrenals pancreas brain | ghost skin brain | focus thyroid adrenals pancreas | labels thyroid adrenals pancreas
+@ body:glands | only thyroid adrenals pancreas brain kidney_l kidney_r | ghost skin brain kidney_l kidney_r | focus thyroid adrenals pancreas | labels thyroid adrenals pancreas
 ## Post, not telephone
 A nerve is a telephone: instant, private and brief. A [[hormone]] is a letter posted into the blood. It reaches everyone, but only cells with the right receptor can open it. It arrives in seconds to minutes, and its effect may last for days.
 @ home | labels hypothalamus stalk anterior_pituitary posterior_pituitary
@@ -69,10 +69,10 @@ The [[thyroid]] wraps the windpipe like a bow tie. It takes iodine from the bloo
 - missing
 - lacking iodine
 : The engine is idling too fast. The most common cause is Graves’ disease, where an antibody copies TSH.
-@ belly | focus adrenals kidney_l kidney_r | labels adrenals kidney_l
+@ kidneys | hide liver stomach small_intestine large_intestine spleen pancreas gallbladder bile_duct muscles nerves | focus adrenals kidney_l kidney_r | labels adrenals kidney_l
 ## The adrenals: two glands in one
 An [[adrenal gland]] sits on each kidney. Its core, the **medulla**, is really part of the nervous system and releases adrenaline within seconds. Its rind, the **cortex**, makes three families of steroids. From the outside in: salt, sugar, sex.
-@ belly | focus adrenals | labels adrenals
+@ kidneys | hide liver stomach small_intestine large_intestine spleen pancreas gallbladder bile_duct muscles nerves | focus adrenals | labels adrenals
 ## Cortisol: the long game
 [[Cortisol]] rises before you wake and in any lasting stress. It raises blood sugar, breaks down protein for fuel, keeps vessels responsive to adrenaline, and calms inflammation. You cannot survive a serious illness without it.
 ~ A household in hard times
@@ -102,7 +102,7 @@ With no cortisol, the pituitary pours out ACTH. ACTH is cut from a large protein
 3. The adrenal cortex releases cortisol
 4. Cortisol switches off CRH and ACTH
 : The last step is the brake. Steroid tablets press it too, which is why the gland falls asleep.
-?tap adrenals | Tap the glands that make cortisol and adrenaline.
+?tap adrenals | Tap the glands that make cortisol and adrenaline. | body:kidneys | hide liver stomach small_intestine large_intestine gallbladder bile_duct muscles nerves
 : One sits like a cap on each kidney.
 % recap
 - Thyroid hormone sets the metabolic idle speed and needs iodine.
@@ -170,7 +170,7 @@ Ninety-nine per cent of your calcium is in bone. The one per cent outside runs y
 @ neck | focus thyroid | labels thyroid
 ## Four grains of rice
 Behind the thyroid sit four [[parathyroid]] glands, each the size of a grain of rice. When calcium falls even slightly they release **parathyroid hormone** (PTH) within seconds.
-@ belly | focus kidney_l kidney_r small_intestine pelvis | labels kidney_l small_intestine pelvis
+@ belly | hide liver stomach large_intestine spleen pancreas gallbladder bile_duct muscles nerves | focus kidney_l kidney_r small_intestine pelvis | labels kidney_r small_intestine pelvis
 ## One hormone, three doors
 PTH opens the vault: it makes **bone** release calcium. It tells the **kidney** to reclaim calcium and throw away phosphate. And it makes the kidney finish building [[vitamin D]], which tells the **gut** to absorb more from food. Three sources, one aim: bring calcium back up.
 ~ Running a household on savings

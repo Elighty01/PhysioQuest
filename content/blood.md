@@ -6,10 +6,10 @@
 
 == redcells | The oxygen taxis | 8 | vessel
 > You make about two million red cells every second. By the end of this sentence, ten million more are on the road.
-@ home | live flow | labels cells intima
+@ home | live flow | labels rbc intima
 ## A liquid organ
 You carry about five litres of blood. A little over half is [[plasma]], straw-coloured water with salts, sugar and proteins. The rest is cells, and almost all of them are red. The share taken up by red cells is the [[haematocrit]], about 45% in men and 40% in women.
-@ end | live flow | labels cells
+@ end | live flow | labels rbc
 ## Built to bend
 A red cell is a dimpled disc about 7 micrometres wide. It has thrown out its nucleus and mitochondria to make room for haemoglobin. The dimple gives it extra surface for gas exchange, and lets it fold up to squeeze through capillaries narrower than itself.
 ~ A fleet of shared taxis
@@ -19,10 +19,10 @@ Each taxi has four seats. They fill up at the busy station, where there are more
 - The busy station = The lungs
 - Scrapped for parts = The spleen recycling iron
 ! In a taxi, passengers fill the seats one by one with no effect on the others. In haemoglobin, each oxygen that sits down makes the next seat easier to take.
-@ body:belly | focus kidney_l kidney_r | labels kidney_l
+@ body:kidneys | hide liver stomach small_intestine large_intestine spleen pancreas gallbladder bile_duct muscles nerves | focus kidney_l kidney_r | labels kidney_l
 ## The order comes from the kidney
 Low oxygen in the kidneys makes them release [[erythropoietin]]. It travels to the red bone marrow and orders more red cells. A week later the count rises. People who live high in the mountains, smokers, and athletes who cheat with injected EPO all have thicker blood for this reason.
-@ body:belly | focus spleen liver | labels spleen liver
+@ body:kidneys | hide stomach small_intestine large_intestine muscles nerves | focus spleen liver | labels spleen liver
 ## Death and recycling
 After about 120 days a red cell is stiff and worn. The [[spleen]] and liver break it down. Iron goes back to the marrow. The haem ring becomes yellow [[bilirubin]], which the liver puts into bile. It ends up giving stool its brown colour.
 ? Which organ senses that more red cells are needed?
@@ -113,10 +113,10 @@ Injured tissue shows a protein called tissue factor and starts the fast **extrin
 
 == groups | Whose blood is it? | 7 | vessel
 > Before 1900, a blood transfusion was a coin toss. Then a doctor in Vienna mixed blood from his colleagues and saw a pattern.
-@ end | live flow | labels cells
+@ end | live flow | labels rbc
 ## Name tags on red cells
 Red cells wear sugars on their surface. Group **A** cells wear A. Group **B** wear B. Group **AB** wear both. Group **O** wear neither. These tags are [[antigens]].
-@ home | live flow | focus cells
+@ home | live flow | focus rbc | labels rbc
 ## Guards in the plasma
 Your plasma holds [[antibodies]] against the tags you do **not** have, even if you have never met them. A person of group A carries anti-B. A person of group O carries both. If the wrong cells enter, antibodies clump and burst them within minutes. That can kill.
 ~ A wedding with two uniforms
@@ -131,7 +131,7 @@ Every guest at the wedding of family A wears a red cap. The guards have orders t
 - AB and B
 - Only AB
 : Their plasma holds anti-A. Any cell wearing A is attacked.
-@ ovum:home | live swim
+@ cells | live flow | focus rbc | labels rbc | nodim
 ## The other tag: Rhesus D
 About 85% of Europeans and around 95% of West Africans carry the **D** antigen and are called positive. People without it make anti-D only after meeting D-positive blood. So a first mistake may pass unnoticed, and a second one is dangerous.
 * Who can receive what (red cells)
@@ -164,7 +164,7 @@ A and B are equally strong, and O is silent. A parent with AO and a parent with 
 @ skinblock:home | focus epidermis | labels epidermis dermis
 ## First, keep them out
 Skin, mucus, stomach acid and friendly bacteria stop most invaders before any fighting begins. A burn is dangerous above all because the wall is gone.
-@ end | live flow | labels wbc
+@ end | live flow | focus wbc | labels wbc | nodim
 ## The fast team
 If something gets in, the [[innate]] system answers within minutes. **Neutrophils** arrive first, swallow bacteria and die in the attempt. Pus is mostly dead neutrophils. **Macrophages** eat for longer and raise the alarm. The area turns red, warm, swollen and sore: [[inflammation]] is the sound of help arriving.
 ~ Security at a large market
@@ -174,7 +174,7 @@ Walls and gates keep most trouble out. Guards on patrol tackle anything suspicio
 - Detectives with a photo = Dendritic cells showing antigen
 - The file = Memory cells
 ! In a market, one detective learns many faces. In you, each lymphocyte knows only one from birth. The body simply owns billions of them, and copies the right one.
-@ side | live flow | focus cells | labels wbc
+@ end | live flow | focus wbc | labels wbc
 ## The learning team
 The [[adaptive]] system needs days but aims exactly. **B cells** release antibodies that stick to one target. **Helper T cells** coordinate. **Killer T cells** destroy your own cells if a virus has moved in. When it is over, some stay behind as [[memory cells]].
 ? Why do you catch chickenpox only once, as a rule?

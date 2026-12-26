@@ -1,7 +1,8 @@
-import { h, icon, btn, plate, toast, face, chip } from '../ui.js';
+import { h, icon, btn, plate, face } from '../ui.js';
 import { GAMES } from '../games/index.js';
 import { S, save, gain, checkBadges } from '../store.js';
-import { net, board, myName } from '../net.js';
+import { net, board } from '../net.js';
+import { missing } from '../content.js';
 import { roomPanel } from './class.js';
 import * as snd from '../sound.js';
 export async function view(r) {
@@ -36,8 +37,8 @@ function list() {
   };
 }
 async function game(id) {
-  const G = GAMES[id];
-  if (!G) throw new Error('No game');
+  const G = Object.hasOwn(GAMES, id) && GAMES[id];
+  if (!G) throw missing('game ' + id);
   const mod = await G.load(),
     root = h('div.game'),
     hud = h(

@@ -17,7 +17,10 @@ export const MODULES = [
 ].map(([id, title, sub, plate, line], i) => ({ id, title, sub, plate, line, n: i + 1 }));
 export const mod = id => MODULES.find(m => m.id === id);
 const cache = new Map();
-export function loadModule(id) {
+/* a link to something this course does not have */
+export const missing = what => Object.assign(new Error('There is no ' + what), { missing: true });
+export async function loadModule(id) {
+  if (!mod(id)) throw missing('module ' + id);
   if (!cache.has(id)) {
     const p = fetch(`content/${id}.md`)
       .then(r => {
@@ -144,8 +147,10 @@ export function parse(text, id) {
         kind = m[1] || 'choice',
         a = m[2].split('|').map(x => x.trim());
       const q = push({ t: 'q', kind, key: `${L.key}/${L.qs.length + 1}`, mod: id, lesson: L.key, why: '' });
-      if (kind === 'tap') Object.assign(q, { part: a[0].split(' '), q: a[1], model: a[2] || null });
-      else if (kind === 'num') Object.assign(q, { q: a[0], ans: +a[1], tol: +a[2] || 0, unit: a[3] || '' });
+      if (kind === 'tap') {
+        const s = step(a.slice(2).join(' | ') || 'home', L.model); // what to show while the reader looks for the part
+        Object.assign(q, { part: a[0].split(' '), q: a[1], s, model: s.model });
+      } else if (kind === 'num') Object.assign(q, { q: a[0], ans: +a[1], tol: +a[2] || 0, unit: a[3] || '' });
       else if (kind === 'tf') Object.assign(q, { q: a[0], ans: a[1] === 'true' });
       else if (kind === 'order') Object.assign(q, { q: a[0], items: [] });
       else Object.assign(q, { q: a.join('|'), opts: [], right: '' });

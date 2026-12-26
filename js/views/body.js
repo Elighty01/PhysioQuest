@@ -1,9 +1,9 @@
 // Home: a living body in theatre. Tap an organ, change what the body is doing, and watch it answer.
-import { h, $, icon, chip, btn, plate, rich, S as T, reduced } from '../ui.js';
+import { h, icon, chip, btn, plate } from '../ui.js';
 import { stage } from '../stage.js';
-import { MODELS, partInfo } from '../models.js';
+import { partInfo } from '../models.js';
 import { MODULES, mod, loadModule } from '../content.js';
-import { S, done, due, rank } from '../store.js';
+import { S, done, due } from '../store.js';
 import { Body, ecg } from '../physio.js';
 const HOME = {
   heart: 'heart',

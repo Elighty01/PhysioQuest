@@ -154,7 +154,7 @@ Alveolar oxygen = inspired oxygen − carbon dioxide ÷ 0.8. At sea level: 150 �
 
 == oxygen | Carrying oxygen, setting the rhythm | 9 | vessel
 > If blood were plain salt water, your heart would have to pump 80 litres a minute just to keep you sitting still.
-@ end | live flow | labels cells
+@ end | live flow | labels rbc
 ## Four seats that help each other
 Almost all oxygen rides on [[haemoglobin]], four molecules each. The first is hard to load. Once it is on, the protein changes shape and the others follow easily. Plot loading against oxygen pressure and you get an **S-shaped curve**.
 @ alveolus:home | live gas breathe=13

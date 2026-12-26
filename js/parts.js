@@ -184,7 +184,9 @@ export const PARTS = {
     media: ['Tunica media', 'Rings of smooth muscle. A small change in their squeeze makes a huge change in flow.'],
     elastic: ['Elastic lamina', 'Stretches and recoils with every pulse.'],
     intima: ['Endothelium', 'The living inner lining. It releases nitric oxide to relax the vessel.'],
-    cells: ['Red blood cells', 'Flexible discs packed with haemoglobin.'],
+    rbc: ['Red blood cells', 'Flexible discs packed with haemoglobin.'],
+    wbc: ['White blood cell', 'Rolls along the wall, squeezes out between the lining cells and hunts germs in the tissue.'],
+    platelet: ['Platelets', 'Tiny cell fragments. They stick to a tear and to each other within seconds.'],
   },
   cell: {
     membrane: ['Cell membrane', 'The border that decides what enters and leaves.'],

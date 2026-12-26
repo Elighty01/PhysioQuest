@@ -28,10 +28,13 @@ const V = {
   cards: () => import('./views/me.js'),
   about: () => import('./views/me.js'),
 };
-export function parseHash(x = location.hash.slice(1)) {
-  x = decodeURIComponent(x || 'body');
+export function parseHash(x = location.hash.slice(1) || 'body') {
+  try {
+    x = decodeURIComponent(x);
+  } catch {} // a damaged link
   const m = x.match(/^(lab|m|l|q|s|g)-(.+)$/);
-  if (!m) return V[x] ? { v: x, tab: ['cards', 'about'].includes(x) ? 'me' : x } : { v: 'body', tab: 'body' };
+  if (!m)
+    return Object.hasOwn(V, x) && x.length > 1 && x !== 'lab' ? { v: x, tab: ['cards', 'about'].includes(x) ? 'me' : x } : { v: 'body', tab: 'body' };
   const [, k, r] = m;
   if (k === 'l') {
     const i = r.indexOf('-');
@@ -71,26 +74,36 @@ async function route() {
     p.mounted?.();
     if (cur !== null && route.n++) main.focus({ preventScroll: true });
     S.last = location.hash;
+    route.bad = 0;
     save();
   } catch (e) {
-    console.error(e);
+    if (!e?.missing) console.error(e);
     if (my !== tok) return;
     cur?.cleanup?.();
     cur = null;
+    main.className = '';
     main.replaceChildren(
-      h(
-        'section.pad',
-        h('h1', 'This page did not load'),
-        h('p', 'Check your connection, then try again.'),
-        btn('Try again', () => route(), { icon: 'reset' }),
-      ),
+      e?.missing
+        ? h(
+            'section.pad.stack',
+            h('h1', 'There is no such page'),
+            h('p', 'The link may be old or incomplete. Everything in the course is on the Learn page.'),
+            h('a.btn.red', { href: '#learn' }, 'Go to Learn'),
+          )
+        : h(
+            'section.pad.stack',
+            h('h1', 'This page did not load'),
+            h('p', 'Check your connection, then try again.'),
+            // a script that failed once stays failed until the page is opened afresh
+            btn('Try again', () => (route.bad++ ? location.reload() : route()), { icon: 'reset' }),
+          ),
     );
   } finally {
     clearTimeout(slow);
     if (my === tok) document.body.classList.remove('going');
   }
 }
-route.n = 0;
+route.n = route.bad = 0;
 function mark(tab) {
   for (const a of document.querySelectorAll('[data-tab]')) a.toggleAttribute('aria-current', a.dataset.tab === tab);
 }
@@ -112,7 +125,7 @@ export function head() {
     ...[
       room && h('a.live', { href: '#class', 'aria-label': `Room ${room.code}, ${room.list().length} here` }, h('i'), room.code),
       st > 0 && h('span.streak', { title: `${st} day streak` }, icon('flame', 18), String(st)),
-      h('a.xp', { href: '#me', 'aria-label': `Your progress: ${S.xp} points, ${r.name}` }, face({ a: S.av }, 30), h('span', S.xp + ' XP')),
+      h('a.xp', { href: '#me', 'aria-label': `${S.xp} XP, your rank is ${r.name}` }, face({ a: S.av }, 30), h('span', S.xp + ' XP')),
     ].filter(Boolean),
   );
 }

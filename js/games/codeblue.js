@@ -1,5 +1,5 @@
 // Code Blue: the patient’s reflexes are gone and players run the organs. The host’s device runs the body; everyone sends their settings.
-import { h, chip, rng, shuffle, clamp, toast, icon, face } from '../ui.js';
+import { h, chip, rng, shuffle, clamp, toast } from '../ui.js';
 import { Body, ecg } from '../physio.js';
 import { stage } from '../stage.js';
 import { frame } from './kit.js';
