@@ -12,9 +12,9 @@ Your kidneys weigh about 150 grams each, yet they receive about a fifth of every
 @ nephron:home | live filter | labels glomerulus bowman pct collecting_duct
 ## A million little filters
 Each kidney contains about a million [[nephrons]]. Every nephron is a filter followed by a long tube. The filter is the [[glomerulus]], a knot of capillaries pushed into a cup. The tube is where urine is made out of the filtrate.
-@ nephron:glom | live filter | focus glomerulus bowman | labels glomerulus afferent efferent
+@ nephron:glom | live filter | focus glomerulus bowman podocytes | labels glomerulus podocytes afferent efferent
 ## Pressure does the work
-The glomerulus is unusual: an artery leads in **and** an artery leads out. That keeps the pressure inside high, about 55 mmHg, and squeezes water and small molecules into the cup. Cells and proteins stay behind. The wall lets small things through and repels proteins with its negative charge.
+The glomerulus is unusual: an artery leads in **and** an artery leads out. That keeps the pressure inside high, about 55 mmHg, and squeezes water and small molecules into the cup. Cells and proteins stay behind. The wall lets small things through and repels proteins with its negative charge. Its last layer is made by **podocytes**, cells whose feet interlock and leave only narrow slits.
 ~ Tidying a drawer
 You could pick out the rubbish piece by piece. Or you could tip everything onto the bed and put back only what you want to keep. The second way needs no list of all possible rubbish.
 - Tipping it all out = Filtration
@@ -163,9 +163,9 @@ $ lab nephron Turn ADH up and down
 
 == balance | Salt, pressure and acid | 9 | nephron
 > Your kidneys decide your blood pressure for next week. Your heart only decides it for the next minute.
-@ glom | live filter | focus afferent dct glomerulus | labels afferent dct
+@ glom | live filter | focus afferent dct glomerulus macula_densa renin_cells | labels macula_densa afferent dct
 ## The kidney’s own pressure gauge
-Where the distal tubule touches its own glomerulus, there is a sensor. If pressure or salt is low, cells in the afferent arteriole release [[renin]].
+Where the distal tubule touches its own glomerulus, there is a sensor, the **macula densa**. If pressure or salt is low, cells in the afferent arteriole release [[renin]].
 @ body:kidneys | hide stomach small_intestine large_intestine spleen pancreas muscles nerves | focus kidney_l kidney_r adrenals liver | labels kidney_l adrenals liver
 ## The rescue chain
 Renin cuts a liver protein to make angiotensin I. An enzyme in the lungs and vessels, **ACE**, turns it into [[angiotensin II]]. This squeezes vessels, makes you thirsty, and tells the adrenals to release [[aldosterone]], which saves salt. Pressure rises, and renin falls again.

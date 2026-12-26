@@ -182,7 +182,8 @@ async function game(id) {
     const R = room() && r ? room() : null;
     if (!keys && mod.prepare) keys = await mod.prepare(seed);
     root.classList.add('full');
-    let left = 3;
+    let left = 3,
+      flat = false; // no 3D here, and the game cannot do without
     const ctx = {
       root,
       hud,
@@ -216,6 +217,7 @@ async function game(id) {
       finish: res => done(res, R),
       probe: window.__probe,
       no3d: () => {
+        flat = true;
         over(
           h('h1', 'This game needs 3D graphics'),
           h('p', 'Your browser has WebGL switched off or does not support it. Quiz Clash and Keep It or Pee It work without it.'),
@@ -226,6 +228,7 @@ async function game(id) {
     };
     stop = mod.start(ctx) || (() => {});
     clearInterval(cd);
+    if (flat) return;
     const num = over(h('b.num', { style: { 'font-size': '110px' } }, '3'));
     num.style.background = '#022c2c66';
     const tickd = () => {

@@ -513,14 +513,20 @@ function about() {
         h('h2', 'The anatomy'),
         h(
           'p',
-          'The large organs, vessels and skin are adapted from the HuBMAP CCF 3D Reference Object Library (Human Reference Atlas), by Kristen Browne, Heidi Schlehlein, Bruce W. Herr II, Ellen Quardokus, Andreas Bueckle and Katy Börner, built from the Visible Human Project of the U.S. National Library of Medicine. The brain is based on the Allen Human Reference Atlas – 3D, 2020 (Ding et al., 2016). Licence: ',
-          h('a', { href: 'https://creativecommons.org/licenses/by/4.0/' }, 'CC BY 4.0'),
-          '.',
+          'The body, heart, lungs, brain and digestive organs are adapted from BodyParts3D, © The Database Center for Life Science, licensed under ',
+          h('a', { href: 'https://creativecommons.org/licenses/by/4.0/' }, 'CC Attribution 4.0 International'),
+          '. The outer ear and the eye muscles come from there too.',
         ),
         h(
           'p',
-          'Changes made for this course: parts were joined, simplified, cut open, recoloured and shaded in Blender, and the figure was smoothed. The stomach, gullet, gallbladder, thyroid, adrenal glands, diaphragm, iliac and limb vessels, nerves and the conduction system were added by hand and are approximate. The makers of the atlas have not endorsed this app.',
+          'Changes made for this course: pieces were simplified, joined, bent to fit each other, cut open, coloured and shaded, and the figure was smoothed. Added by hand, and approximate: the nerves of trunk and limbs, the spinal cord, the thyroid and parathyroids, the vessels of neck and face, the smell pathway, the heart’s conduction system and the finest vessels.',
         ),
+        h(
+          'p',
+          'The kidney, the eye and the uterus are adapted from the HuBMAP CCF 3D Reference Object Library (Human Reference Atlas), by Kristen Browne, Heidi Schlehlein, Bruce W. Herr II, Ellen Quardokus, Andreas Bueckle and Katy Börner, built from the Visible Human Project of the U.S. National Library of Medicine, also CC Attribution 4.0. They were cut open and recoloured, and their small vessels were added.',
+        ),
+        h('p', 'The makers of these atlases have not endorsed this app.'),
+        h('p', h('a', { href: 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html' }, 'BodyParts3D')),
         h('p', h('a', { href: 'https://humanatlas.io/3d-reference-library' }, 'Human Reference Atlas, 3D library')),
       ),
       h(
@@ -528,7 +534,7 @@ function about() {
         h('h2', 'Made for this course'),
         h(
           'p',
-          'Neuron, synapse, membrane, sarcomere, muscle, nephron, alveoli, villi, artery, cell, ear, skin, pituitary and egg were modelled in Blender. They are teaching models: colours and sizes are chosen for clarity, and scale is not true. Blue stands for low oxygen; real venous blood is dark red.',
+          'Neuron, synapse, membrane, sarcomere, muscle, nephron, alveoli, villi, artery, cell, ear, skin, pituitary and egg were modelled for this app. They are teaching models: colours and sizes are chosen for clarity, and scale is not true. Blue stands for low oxygen; real venous blood is dark red.',
         ),
       ),
       h(

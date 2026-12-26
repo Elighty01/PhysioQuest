@@ -1,8 +1,56 @@
 import { h, rng, shuffle, clamp } from '../ui.js';
 import { stage } from '../stage.js';
 import { hud, frame } from './kit.js';
+import { BONES, LAYERS, atlas } from '../explorer.js';
 import { partName, partInfo } from '../models.js';
 import * as snd from '../sound.js';
+/* pieces of the body, by the words in their names: [what to ask for, part, words] */
+const bone = (ask, part, ...like) => ({ ask, part, like }),
+  meat = (ask, ...like) => ({ ask, part: 'muscles', like });
+export const ATLAS = [
+  [
+    'body',
+    {},
+    [
+      bone('Thigh bone (femur)', 'leg_bones', 'femur'),
+      bone('Kneecap (patella)', 'leg_bones', 'patella'),
+      bone('Shin bone (tibia)', 'leg_bones', 'tibia'),
+      bone('Heel bone (calcaneus)', 'leg_bones', 'calcaneus'),
+      bone('Collarbone (clavicle)', 'arm_bones', 'clavicle'),
+      bone('Upper arm bone (humerus)', 'arm_bones', 'humerus'),
+      bone('Shoulder blade (scapula)', 'arm_bones', 'scapula'),
+      bone('Radius', 'arm_bones', 'radius'),
+      bone('Ulna', 'arm_bones', 'ulna'),
+      bone('Lower jaw (mandible)', 'skull', 'mandible'),
+      bone('Breastbone (body of sternum)', 'ribs', 'body of sternum'),
+      bone('A lumbar vertebra', 'spine', 'lumbar vertebra'),
+    ],
+    { show: BONES, only: [...BONES, 'pelvis'], ghost: ['skin'] },
+    'bones',
+  ],
+  [
+    'body',
+    {},
+    [
+      meat('Deltoid', 'deltoid'),
+      meat('Pectoralis major', 'pectoralis major'),
+      meat('Biceps brachii', 'biceps brachii'),
+      meat('Triceps brachii', 'triceps brachii'),
+      meat('Trapezius', 'trapezius'),
+      meat('Latissimus dorsi', 'latissimus dorsi'),
+      meat('External oblique', 'external oblique'),
+      meat('Gluteus maximus', 'gluteus maximus'),
+      meat('Sartorius', 'sartorius'),
+      meat('Rectus femoris', 'rectus femoris'),
+      meat('Gastrocnemius', 'gastrocnemius'),
+      meat('Tibialis anterior', 'tibialis anterior'),
+      meat('Masseter', 'masseter'),
+      meat('Sternocleidomastoid', 'sternocleidomastoid'),
+    ],
+    { show: [...BONES, 'muscles'], only: [...BONES, 'pelvis', 'muscles', 'eyes'], ghost: [] },
+    'muscles',
+  ],
+];
 export const SETS = [
   [
     'body',
@@ -22,7 +70,7 @@ export const SETS = [
       'airways',
       'pelvis',
     ],
-    { ghost: ['skin'], hide: ['muscles', 'nerves'] },
+    LAYERS.Organs,
   ],
   [
     'heart-open',
@@ -36,20 +84,44 @@ export const SETS = [
     { hide: ['white_matter'] },
   ],
   ['kidney', {}, ['cortex', 'pyramids', 'ureter', 'renal_artery', 'renal_vein', 'renal_pelvis'], { live: { flow: 0 } }],
-  ['nephron', {}, ['glomerulus', 'pct', 'loop_desc', 'loop_asc', 'dct', 'collecting_duct', 'afferent']],
+  ['nephron', {}, ['glomerulus', 'pct', 'loop_desc', 'loop_asc', 'dct', 'collecting_duct', 'afferent', 'efferent', 'podocytes', 'bowman']],
   ['gut', {}, ['liver', 'jejunum', 'colon', 'oesophagus', 'rectum', 'ileum']],
-  ['ear', {}, ['cochlea', 'stapes', 'semicircular_canals', 'eardrum', 'malleus', 'auditory_nerve', 'eustachian_tube'], { live: { sound: 0 } }],
+  [
+    'ear',
+    {},
+    ['cochlea', 'incus', 'malleus', 'semicircular_canals', 'vestibule', 'eardrum', 'auditory_nerve', 'eustachian_tube'],
+    { live: { sound: 0 } },
+  ],
   ['heart', {}, ['aorta', 'pulmonary_artery', 'svc', 'coronary_arteries', 'left_ventricle', 'right_atrium', 'cardiac_veins']],
-  ['synapse', {}, ['vesicles', 'receptors', 'mitochondrion', 'postsynaptic', 'terminal'], { live: { release: 0 } }],
-  ['cell', {}, ['nucleus', 'mitochondria', 'golgi', 'rough_er', 'nucleolus', 'lysosomes'], { live: { secrete: 0 } }],
+  [
+    'synapse',
+    {},
+    ['vesicles', 'receptors', 'mitochondrion', 'postsynaptic', 'terminal', 'calcium_channels', 'clathrin', 'spine_apparatus', 'glia'],
+    { live: { release: 0 } },
+  ],
+  ['cell', {}, ['nucleus', 'mitochondria', 'golgi', 'rough_er', 'smooth_er', 'nucleolus', 'lysosomes', 'centrioles'], { live: { secrete: 0 } }],
+  ['neuron', {}, ['soma', 'myelin', 'axon', 'terminals', 'inputs'], { live: { spark: 0 } }],
+  ['alveolus', {}, ['bronchiole', 'airway_muscle', 'capillaries_oxygenated', 'capillaries_deoxygenated'], { live: { gas: 0 } }],
+  ['muscle', {}, ['tendon', 'epimysium', 'fibres', 'myofibrils', 'nerve', 'vein']],
+  ['eye', {}, ['lens', 'iris', 'retina', 'sclera', 'optic_nerve', 'eye_muscles'], { live: { light: 0 } }],
+  ['vessel', {}, ['adventitia', 'media', 'elastic', 'intima', 'nerve_net'], { live: { flow: 0 } }],
+  ['repro', {}, ['uterus', 'endometrium', 'cervix', 'ovary_l', 'tube_l', 'fimbriae']],
+  ['skinblock', {}, ['epidermis', 'dermis', 'fat', 'sweat_gland', 'sebaceous_gland', 'follicle', 'hair_muscle', 'nerve_endings']],
+  ['villus', {}, ['villi', 'lacteal', 'crypts', 'goblet_cells', 'capillary_vein', 'muscle_layers', 'villus_cut'], { live: { absorb: 0 } }],
+  [
+    'pituitary',
+    {},
+    ['hypothalamus', 'stalk', 'anterior_pituitary', 'posterior_pituitary', 'optic_chiasm', 'sella', 'portal_vessels'],
+    { live: { orders: 0 } },
+  ],
 ];
 export function start(ctx) {
   const R = rng('hunt' + ctx.seed),
-    sets = [SETS[0], ...shuffle(SETS.slice(1), R).slice(0, 3)],
+    sets = [SETS[0], ATLAS[R() < 0.5 ? 0 : 1], ...shuffle(SETS.slice(1), R).slice(0, 2)],
     Q = sets.flatMap(s =>
       shuffle(s[2], R)
         .slice(0, 3)
-        .map(p => ({ m: s[0], p, st: s[3] || {} })),
+        .map(p => ({ m: s[0], p, st: s[3] || {}, pack: s[4] })),
     ),
     H = hud({ sc: 'points', n: 'target', t: 'seconds' });
   ctx.hud.prepend(H);
@@ -85,6 +157,18 @@ export function start(ctx) {
     over = false,
     found = 0,
     lim = 20;
+  const name = q => q.p.ask || partName(q.p, q.m),
+    is = (q, n, hit) =>
+      q.p.like
+        ? hit?.label && hit.part === q.p.part && q.p.like.some(w => hit.label.toLowerCase().includes(w))
+        : n === q.p || n.replace(/_[lr]$/, '') === q.p,
+    show = q => (q.p.like ? { ...q.st, piece: { part: q.p.part, like: q.p.like } } : { ...q.st, focus: [q.p], labels: [q.p] }),
+    /* a line about the answer */
+    tell = async q => {
+      if (!q.p.like) return partInfo(q.p, q.m)?.[1] || '';
+      const A = await atlas().catch(() => null);
+      return A?.describe(q.p.part, stage.model?.parts.get(q.p.part)?.names?.find(x => x.toLowerCase().includes(q.p.like[0])) || '').text || '';
+    };
   const next = async () => {
     i++;
     if (i >= Q.length) {
@@ -104,31 +188,37 @@ export function start(ctx) {
     a.textContent = 'Loading…';
     sub.textContent = '';
     await stage.show(q.m, { ...q.st, view: 'home', labels: [], focus: [] }).catch(() => {});
+    if (q.pack && !over) {
+      const got = await stage.pack(q.pack).catch(() => false);
+      if (over) return;
+      if (!got) return next(); // the file did not come: go on without this one
+      stage.set({ ...q.st, view: 'home', labels: [], focus: [] });
+    }
     if (over) return;
-    a.textContent = `Tap: ${partName(q.p, q.m)}`;
+    a.textContent = `Tap: ${name(q)}`;
     sub.textContent = 'Drag to turn the model.';
     t = 0;
     ok = true;
   };
-  function tap(n) {
+  function tap(n, hit) {
     if (!ok || over || !ctx.go() || !n) return;
-    const q = Q[i],
-      b = n.replace(/_[lr]$/, '');
-    if (n === q.p || b === q.p) {
+    const q = Q[i];
+    if (is(q, n, hit)) {
       ok = false;
       found++;
       const p = Math.round(clamp(100 - t * 4, 20, 100) * (tries ? 0.6 : 1));
       score += p;
       snd.good();
-      stage.set({ ...q.st, focus: [n], labels: [n] });
-      a.textContent = `+${p}  ${partName(q.p, q.m)}`;
-      sub.textContent = partInfo(q.p, q.m)?.[1] || '';
-      setTimeout(next, 1700);
+      stage.set(q.p.like ? { ...q.st, piece: { part: hit.part, i: hit.i }, still: true } : { ...q.st, focus: [n], labels: [n] });
+      a.textContent = `+${p}  ${name(q)}`;
+      sub.textContent = '';
+      tell(q).then(x => !ok && (sub.textContent = x));
+      setTimeout(next, 2100);
     } else {
       tries++;
       snd.bad();
       score = Math.max(0, score - 8);
-      sub.textContent = `That is the ${partName(n, q.m).toLowerCase()}.`;
+      sub.textContent = `That is the ${(q.p.like && hit?.label ? hit.label : partName(n, q.m)).toLowerCase()}.`;
     }
   }
   const stop = frame(dt => {
@@ -139,9 +229,10 @@ export function start(ctx) {
         ok = false;
         snd.bad();
         const q = Q[i];
-        stage.set({ ...q.st, focus: [q.p], labels: [q.p] });
-        a.textContent = `Here: ${partName(q.p, q.m)}`;
-        sub.textContent = partInfo(q.p, q.m)?.[1] || '';
+        stage.set(show(q));
+        a.textContent = `Here: ${name(q)}`;
+        sub.textContent = '';
+        tell(q).then(x => !ok && (sub.textContent = x));
         setTimeout(next, 2300);
       }
     }

@@ -1,6 +1,6 @@
 // The lesson reader. The 3D model stays in view and acts out each step as you scroll to it.
 import { h, $$, icon, btn, chip, P, S as T, rich, sheet, toast, plate, reduced } from '../ui.js';
-import { stage } from '../stage.js';
+import { stage, noThree } from '../stage.js';
 import { partInfo } from '../models.js';
 import { loadModule, MODULES, plainText, missing } from '../content.js';
 import { S, save, addCards, gain } from '../store.js';
@@ -36,7 +36,7 @@ export async function view({ mod: m, id }) {
       () => {
         labels = !labels;
         bLab.setAttribute('aria-pressed', labels);
-        stage.setTags(labels ? curStep?.s?.labels || [] : []);
+        if (curStep?.s && stage.host === st && stage.shown) stage.set({ ...state(curStep.s), still: true });
       },
       true,
     ),
@@ -125,7 +125,7 @@ export async function view({ mod: m, id }) {
     note = h('textarea', {
       id: 'note-' + L.key.replace('/', '-'),
       'aria-label': 'Your notes on this lesson',
-      placeholder: 'Write it in your own words. It stays on this device.',
+      placeholder: 'Write it in your own words. Only you can see it.',
     });
   note.value = S.notes[L.key] || '';
   note.oninput = () => {
@@ -183,10 +183,11 @@ export async function view({ mod: m, id }) {
   const closeInfo = () => {
     info?.remove();
     info = null;
+    if (stage.host === st && stage.shown?.piece && !curStep?.s?.piece) stage.set({ ...stage.shown, piece: null, still: true });
   };
   const state = s => {
     const { view, labels: lb, live, ...r } = s;
-    return { ...r, view, labels: labels ? lb || [] : [], live: live || undefined };
+    return { ...r, view, labels: labels ? lb || [] : false, live: live || undefined };
   };
   async function act(b) {
     if (!b?.s || b === curStep || !stage.host || stage.host !== st || stage.asking) return;
@@ -263,10 +264,18 @@ export async function view({ mod: m, id }) {
         if (
           !stage.mount(st, {
             scrolls: innerWidth < 900,
-            onPick: n => {
+            onPick: async (n, q) => {
               closeInfo();
               if (!n) return;
-              const p = partInfo(n, stage.model.name);
+              let p = partInfo(n, stage.model.name);
+              const step = curStep;
+              if (q?.i >= 0) {
+                // a named piece: light it up and say what it does
+                const d = await import('../atlas.js').then(a => a.describe(q.part, q.label)).catch(() => null);
+                if (curStep !== step || !stage.model) return;
+                if (d?.text) p = [d.title, d.text];
+                stage.set({ ...stage.shown, piece: { part: q.part, i: q.i }, still: true });
+              }
               if (!p) return;
               info = h(
                 'div.info',
@@ -282,6 +291,7 @@ export async function view({ mod: m, id }) {
           })
         ) {
           load.remove();
+          noThree(st);
           return;
         }
         choose();

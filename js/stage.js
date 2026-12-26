@@ -1,10 +1,11 @@
 // The operating theatre: one WebGL canvas that moves between pages.
-// Models are real anatomy (Human Reference Atlas) or modelled in Blender; this file gives them living tissue, light and motion.
+// Models are real anatomy (see THIRD_PARTY.md) or modelled in Blender; this file gives them living tissue, light and motion.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { MODELS, partName } from './models.js';
+import { MODELS, partName, tissueOf } from './models.js';
+import { TISSUE, TISSUE_VERT, TISSUE_FRAG, PIECE_VERT, detailTexture, noiseTexture } from './tissue.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, z, -y); // Blender (z up) -> three (y up)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -15,16 +16,19 @@ const U = {
   uAtr: { value: 0 },
   uBr: { value: 0 },
   uWave: { value: -9 },
-  uNoise: { value: null },
+  uNoise: { value: null }, // for the games
+  uDet: { value: null }, // the small textures of living tissue
+  uDt: { value: 1 }, // tiles per real metre: more on models that are larger than life
   uKey: { value: new THREE.Vector3(-0.45, 0.62, 0.64).normalize() },
-  uScale: { value: 60 },
-  uRoot: { value: 1 },
+  uAVo: { value: new THREE.Vector3(0.011, 0.477, 0.03) }, // centre of the heart's valve ring, and the way to its tip
+  uAVd: { value: new THREE.Vector3(0.733, -0.532, 0.426) },
 };
 
 /* ---------- movement: one field for the whole chest, so vessels, muscle and valves move as one ---------- */
 const DEFORM = `
-uniform float uVen,uAtr,uBr,uT,uWave; uniform int uKind;
-const vec3 AVo=vec3(.011,.477,.030), AVd=vec3(.733,-.532,.426);
+uniform float uVen,uAtr,uBr,uT,uWave; uniform int uKind; uniform vec3 uAVo,uAVd;
+#define AVo uAVo
+#define AVd uAVd
 vec3 heartMove(vec3 p){
   float s=dot(p-AVo,AVd); vec3 ax=AVo+AVd*s; vec3 r=p-ax;
   float vw=smoothstep(-.004,.022,s)*(1.-smoothstep(.10,.16,s)); float aw=smoothstep(.004,-.014,s)*(1.-smoothstep(-.045,-.085,s));
@@ -36,7 +40,7 @@ vec3 lungMove(vec3 p){
   float side=p.x>0.?1.:-1.; vec3 c=vec3(side*.055,.53,.0); vec3 d=p-c; float low=smoothstep(.56,.40,p.y);
   return p+vec3(d.x*.085,-.016*low,d.z*.10)*uBr;
 }
-vec3 domeMove(vec3 p){ float r=clamp(1.-length(vec2(p.x/.128,(p.z+.004)/.088)),0.,1.); return p-vec3(0.,.020*uBr*smoothstep(0.,.45,r),0.); }
+vec3 domeMove(vec3 p){ float r=clamp(1.-length(vec2(p.x/.137,(p.z-.021)/.092)),0.,1.); return p-vec3(0.,.020*uBr*smoothstep(0.,.45,r),0.); }
 vec3 deform(vec3 p){
   if(uKind==1) return heartMove(p);
   if(uKind==2) return lungMove(p);
@@ -47,74 +51,142 @@ vec3 deform(vec3 p){
   if(uKind==7){ vec3 h=heartMove(p); return mix(h,p,smoothstep(.10,.13,length(p-vec3(.02,.475,.04)))); }
   return p; }
 `;
-const VERT_HEAD = `${DEFORM}\nvarying vec3 vP; varying vec3 vOn;\n`;
+const VERT_HEAD = `${DEFORM}\n${TISSUE_VERT}\nvarying vec3 vP; varying vec3 vOn;\n`;
 const FRAG_HEAD = `
-uniform sampler2D uNoise; uniform float uScale,uHi,uDim,uT,uBump,uGrain; uniform vec3 uKey,uTint; uniform float uTintA; uniform mat3 normalMatrix; varying vec3 vP; varying vec3 vOn;
-vec4 tri(vec3 p,vec3 w){ return texture2D(uNoise,p.yz)*w.x+texture2D(uNoise,p.zx)*w.y+texture2D(uNoise,p.xy)*w.z; }
-vec3 triG(vec3 p,vec3 w){ vec2 a=texture2D(uNoise,p.yz).gb-.5,b=texture2D(uNoise,p.zx).gb-.5,c=texture2D(uNoise,p.xy).gb-.5; return vec3(0.,a.x,a.y)*w.x+vec3(b.y,0.,b.x)*w.y+vec3(c.x,c.y,0.)*w.z; }
+${TISSUE_FRAG}
+uniform float uHi,uDim,uT,uBump,uSq; uniform vec3 uKey,uTint; uniform float uTintA; uniform mat3 normalMatrix; varying vec3 vP; varying vec3 vOn;
 `;
-const parts = new Map();
+/* part names: lung_l answers to lung, and arteries__2 (the fine branches, in a file of their own) goes with arteries */
+export const stem = n => n.replace(/__\w+$/, '').replace(/_[lr]$/, ''),
+  has = (list, n) => !!list && list.some(k => k === n || k === stem(n) || k === n.replace(/__\w+$/, ''));
+/* t: a kind of tissue from tissue.js. sub and uv: the mesh has numbered pieces, or fibre lines. pieces: uniforms shared by all materials of a part */
 function tissue(opt = {}) {
-  const m = new THREE.MeshPhysicalMaterial({
-    vertexColors: true,
-    roughness: opt.rough ?? 0.44,
-    clearcoat: opt.coat ?? 0.6,
-    clearcoatRoughness: 0.26,
-    envMapIntensity: 1,
-    side: THREE.DoubleSide,
-  });
+  const t = TISSUE[opt.t] || TISSUE.flesh,
+    layer = l => new THREE.Vector4(l[0], 1000 / l[1], l[2], l[3]),
+    lines = l => new THREE.Vector4(...(l || [0, 0, 0, 0])),
+    m = new THREE.MeshPhysicalMaterial({
+      vertexColors: true,
+      roughness: opt.rough ?? t.rough ?? 0.44,
+      clearcoat: opt.coat ?? t.coat ?? 0.6,
+      clearcoatRoughness: 0.24,
+      envMapIntensity: 1,
+      side: THREE.DoubleSide,
+    });
+  if (opt.sub) m.defines.HD_SUB = 1;
+  if (opt.uv) m.defines.HD_UV = 1;
   const own = (m.userData.u = {
     uKind: { value: 0 },
     uHi: { value: 0 },
     uDim: { value: 0 },
     uBump: { value: opt.bump ?? 1 },
-    uGrain: { value: opt.grain ?? 1 },
+    uSq: { value: opt.hd ? 1 : 0 },
+    uLA: { value: layer(t.a) },
+    uLB: { value: layer(t.b) },
+    uMA: { value: lines(t.ma) },
+    uMB: { value: lines(t.mb) },
+    uFb: { value: t.f ? new THREE.Vector4(1000 / t.f[0], t.f[1], t.f[2], t.f[3]) : new THREE.Vector4() },
+    uMix: { value: t.mix || 0 },
     uTint: { value: new THREE.Color(1, 1, 1) },
     uTintA: { value: 0 },
+    ...opt.pieces,
   });
+  if (opt.grain !== undefined) {
+    own.uLA.value.w *= opt.grain;
+    own.uLB.value.w *= opt.grain;
+  }
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_HEAD}`)
-      .replace('#include <begin_vertex>', 'vec3 transformed=deform(position); vP=position; vOn=normal;');
+      .replace(
+        '#include <begin_vertex>',
+        `vec3 transformed=deform(position); vP=position; vOn=normal;
+        #ifdef HD_UV
+          vF=_uv*1e-5;
+        #endif`,
+      )
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${PIECE_VERT}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        vec3 tw=pow(abs(normalize(vOn)),vec3(4.)); tw/=tw.x+tw.y+tw.z; float n1=tri(vP*uScale*.35,tw).r, n2=tri(vP*uScale*1.7,tw).r;
-        float gr=(n1-.5)*.62+(n2-.5)*.42; diffuseColor.rgb*=1.+gr*uGrain*1.25; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,.80,.78),clamp(-gr*1.4*uGrain,0.,1.));
+        float al=1.;
+        #ifdef USE_COLOR_ALPHA
+          al=vColor.a;
+        #endif
+        if(uSq>.5) diffuseColor.rgb=vColor.rgb*vColor.rgb;
+        vec3 tw=pow(abs(normalize(vOn)),vec3(4.)); tw/=tw.x+tw.y+tw.z; vec3 gA,gB; vec4 sA=t3(uLA,vP,tw,gA), sB=t3(uLB,vP,tw,gB);
+        float wA=1.,wB=1.,wF=0.,belly=1.,coatK=1.,rough0=0.;
+        if(uMix>.5&&uMix<1.5){ wF=1.; belly=al; coatK=mix(1.35,1.,al); rough0=mix(-.05,0.,al); }
+        else if(uMix>1.5&&uMix<2.5){ float mu=smoothstep(.55,.95,al), fa=clamp(1.-abs(al-.5)*2.6,0.,1.); wA=fa; wB=mu+.5*fa; wF=mu; }
+        else if(uMix>2.5&&uMix<3.5){ wA=al; coatK=mix(5.5,1.,al); rough0=mix(-.26,0.,al); }
+        else if(uMix>3.5){ wF=1.-al; wA=al; }
+        diffuseColor.rgb*=max(.2,1.+(sA.r-.5)*uLA.w*2.*wA+(sB.r-.5)*uLB.w*2.*wB);
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.04,.84,.82),clamp((.5-sB.r)*uLB.w*2.4,0.,1.)*wB);
+        diffuseColor.rgb=mix(diffuseColor.rgb,uMA.rgb,sA.a*uMA.a*wA); diffuseColor.rgb=mix(diffuseColor.rgb,uMB.rgb,sB.a*uMB.a*wB);
+        hFib=.5; mFib=0.; gFib=vec2(0.);
+        #ifdef HD_UV
+        if(uMix<3.5){
+          vec2 fq=vF*uFb.x*vec2(1.,.19); vec4 f0=texture(uDet,vec3(fq*.19,1.)), f1=texture(uDet,vec3(fq+.31,1.));
+          hFib=f0.r*.45+f1.r*.55; mFib=max(f0.a*.55,f1.a*.8); gFib=(f0.gb-.5)*.8+(f1.gb-.5);
+          diffuseColor.rgb*=max(.25,1.+(hFib-.5)*uFb.z*2.*wF*mix(.55,1.,belly));
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb*1.12,vec3(.60,.34,.27),belly),mFib*uFb.w*wF);
+        } else {
+          float w=vF.x*1750.+(sB.r-.5)*1.2, c=abs(sin(w)); hFib=pow(c,.6); gFib=vec2(cos(w)*sign(sin(w))*.6*(1.-hFib*.5),0.); diffuseColor.rgb*=mix(1.,.42+.62*hFib,wF);
+        }
+        #endif
         diffuseColor.rgb=mix(diffuseColor.rgb,uTint*(.35+.9*dot(diffuseColor.rgb,vec3(.4))),uTintA);
         float lum=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=max(vec3(0.),mix(vec3(lum),diffuseColor.rgb,1.16))*.80; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lum)*vec3(.34,.52,.52)+.012,uDim*.80);`,
       )
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+(n2-.5)*.35,.12,1.);')
+      .replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+rough0+(sB.r-.5)*.28*wB-(hFib-.5)*.16*wF,.12,1.);',
+      )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-        vec3 gN=triG(vP*uScale*1.1,tw)*1.0+triG(vP*uScale*3.3,tw)*.55; vec3 sN=normal; normal=normalize(normal-normalMatrix*gN*uBump*faceDirection);`,
+        vec3 sN=normal, nN=normal-normalMatrix*(gA*uLA.z*wA+gB*uLB.z*wB)*(2.2*uBump*faceDirection);
+        #ifdef HD_UV
+        if(wF>0.){ vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vF),s1=dFdy(vF); vec3 a1=cross(q1,sN),a0=cross(sN,q0),T1=a1*s0.x+a0*s1.x,T2=a1*s0.y+a0*s1.y;
+          float dd=max(dot(T1,T1),dot(T2,T2)); nN-=(T1*gFib.x+T2*gFib.y*.3)*(dd==0.?0.:inversesqrt(dd))*uFb.y*wF*1.7; }
+        #endif
+        normal=normalize(nN);`,
       )
       .replace(
         '#include <clearcoat_normal_fragment_begin>',
         '#ifdef USE_CLEARCOAT\n vec3 clearcoatNormal=normalize(mix(nonPerturbedNormal,normal,.55));\n#endif',
       )
       .replace(
+        '#include <lights_physical_fragment>',
+        '#include <lights_physical_fragment>\n material.clearcoat=clamp(material.clearcoat*coatK,0.,1.);',
+      )
+      .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-        float nl=dot(sN,uKey); float sss=smoothstep(-.62,.10,nl)*(1.-smoothstep(.10,.85,nl)); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.30,.20)*sss*.42*(1.-uDim);
+        float nl=dot(sN,uKey); float sss=smoothstep(-.62,.10,nl)*(1.-smoothstep(.10,.85,nl)); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.30,.20)*sss*.42*(1.-uDim)*(uMix>2.5&&uMix<3.5?.35:1.);
         float fr=pow(1.-clamp(abs(dot(sN,normalize(vViewPosition))),0.,1.),3.); totalEmissiveRadiance+=vec3(.20,.62,.60)*fr*.16*(1.-uDim*.6);
-        totalEmissiveRadiance+=uHi*(diffuseColor.rgb*.16+vec3(1.,.80,.42)*(.018+fr*.85)*(.78+.22*sin(uT*4.)));`,
+        float glow=uHi;
+        #ifdef HD_SUB
+          if(uSubN>.5) glow=max(glow*.25,vPiece*1.25);
+        #endif
+        totalEmissiveRadiance+=glow*(diffuseColor.rgb*.16+vec3(1.,.80,.42)*(.018+fr*.85)*(.78+.22*sin(uT*4.)));
+        #ifdef HD_SUB
+          totalEmissiveRadiance+=vPiece*(diffuseColor.rgb*.45+vec3(.10,.070,.018));
+        #endif`,
       );
   };
   return m;
 }
-function ghostMat(col = 0x8fe8e0) {
-  const own = { uKind: { value: 0 }, uC: { value: new THREE.Color(col) }, uA: { value: 1 }, uHi: { value: 0 } };
+function ghostMat(col = 0x8fe8e0, pieces) {
+  const own = { uKind: { value: 0 }, uC: { value: new THREE.Color(col) }, uA: { value: 1 }, uHi: { value: 0 }, ...pieces };
   const m = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.FrontSide,
     uniforms: { ...U, ...own },
-    vertexShader: `${DEFORM} varying vec3 vN,vE; void main(){ vec3 q=deform(position); vec4 e=modelViewMatrix*vec4(q,1.); vN=normalize(normalMatrix*normal); vE=normalize(-e.xyz); gl_Position=projectionMatrix*e; }`,
+    defines: pieces ? { HD_SUB: 1 } : {},
+    vertexShader: `${DEFORM}\n${TISSUE_VERT}\nvarying vec3 vN,vE; void main(){ vec3 q=deform(position); vec4 e=modelViewMatrix*vec4(q,1.); vN=normalize(normalMatrix*normal); vE=normalize(-e.xyz); gl_Position=projectionMatrix*e;\n${PIECE_VERT}\n}`,
     fragmentShader:
       `uniform vec3 uC,uKey; uniform float uA,uHi; varying vec3 vN,vE; void main(){ vec3 n=normalize(vN),v=normalize(vE); float f=1.-abs(dot(n,v)); float soft=pow(f,2.2),edge=pow(f,7.); vec3 h=reflect(-v,n); float sp=pow(max(dot(h,uKey),0.),30.),win=smoothstep(.72,.97,dot(h,normalize(vec3(.86,.30,.42)))); gl_FragColor=vec4(uC*(.40+.60*soft)+vec3(.80,.98,1.)*(edge*.75+sp*.75+win*.22)+uHi*vec3(.5,.35,.1),clamp(.045+.50*soft+.55*edge+sp*.50+win*.10+uHi*.12,0.,1.)*uA); #include <colorspace_fragment> }`
         .replace('#include', '\n#include')
@@ -132,62 +204,24 @@ function glassMat() {
 const idMat = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   uniforms: { ...U, uKind: { value: 0 }, uId: { value: 0 } },
-  vertexShader: `${DEFORM} varying float vZ; void main(){ vec4 q=vec4(deform(position),1.);
+  vertexShader: `${DEFORM}\n${TISSUE_VERT}\nvarying float vZ; void main(){ vec4 q=vec4(deform(position),1.);
   #ifdef USE_INSTANCING
     q=instanceMatrix*q;
   #endif
-  vec4 e=modelViewMatrix*q; vZ=-e.z; gl_Position=projectionMatrix*e; }`,
+  vec4 e=modelViewMatrix*q; vZ=-e.z; gl_Position=projectionMatrix*e;
+  ${PIECE_VERT}
+  }`,
   fragmentShader: `uniform float uId; varying float vZ; void main(){ float d=clamp(vZ/16.,0.,1.)*255.; gl_FragColor=vec4(uId/255.,floor(d)/255.,fract(d),1.); }`,
 });
+/* which piece of a part lies under the finger: its number, in two bytes */
+const pieceMat = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
+  defines: { HD_SUB: 1 },
+  uniforms: { ...U, uKind: { value: 0 }, uSubT: { value: null }, uSubN: { value: 0 } },
+  vertexShader: `${DEFORM}\n${TISSUE_VERT}\nvarying float vS; void main(){ vS=_sub+1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(deform(position),1.);\n${PIECE_VERT}\n}`,
+  fragmentShader: `varying float vS; void main(){ float s=floor(vS+.5); gl_FragColor=vec4(mod(s,256.)/255.,floor(s/256.)/255.,0.,1.); }`,
+});
 /* ---------- small shared pieces ---------- */
-function noiseTexture() {
-  const S = 128,
-    h = new Float32Array(S * S),
-    rnd = (() => {
-      let a = 7;
-      return () => (a = (a * 16807) % 2147483647) / 2147483647;
-    })();
-  for (let o = 0, f = 6, amp = 0.5; o < 5; o++, f *= 2, amp *= 0.55) {
-    const g = Array.from({ length: f * f }, rnd),
-      sm = t => t * t * (3 - 2 * t);
-    for (let y = 0; y < S; y++)
-      for (let x = 0; x < S; x++) {
-        const u = (x / S) * f,
-          v = (y / S) * f,
-          i = u | 0,
-          j = v | 0,
-          a = sm(u - i),
-          b = sm(v - j),
-          G = (i, j) => g[(j % f) * f + (i % f)];
-        h[y * S + x] += amp * ((G(i, j) * (1 - a) + G(i + 1, j) * a) * (1 - b) + (G(i, j + 1) * (1 - a) + G(i + 1, j + 1) * a) * b);
-      }
-  }
-  let mn = 9,
-    mx = -9;
-  for (const v of h) {
-    mn = Math.min(mn, v);
-    mx = Math.max(mx, v);
-  }
-  const d = new Uint8Array(S * S * 4),
-    H = (x, y) => (h[((y + S) % S) * S + ((x + S) % S)] - mn) / (mx - mn),
-    cl = v => Math.max(0, Math.min(255, v * 255));
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      const i = (y * S + x) * 4;
-      d[i] = cl(H(x, y));
-      d[i + 1] = cl(0.5 + (H(x + 1, y) - H(x - 1, y)) * 1.9);
-      d[i + 2] = cl(0.5 + (H(x, y + 1) - H(x, y - 1)) * 1.9);
-      d[i + 3] = 255;
-    }
-  const t = new THREE.DataTexture(d, S, S);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 4;
-  t.needsUpdate = true;
-  return t;
-}
 function theatreLight(renderer) {
   // soft boxes of an operating lamp, for wet highlights
   const s = new THREE.Scene();
@@ -321,17 +355,23 @@ export class Flow {
 /* ---------- the stage itself ---------- */
 /* models travel as JSON (a .glb, gzipped, in base64): every host serves it, and it is a quarter smaller on the wire */
 async function unpack(text) {
-  const raw = JSON.parse(text).data;
-  let u;
-  if (Uint8Array.fromBase64) u = Uint8Array.fromBase64(raw);
-  else {
-    const b = atob(raw);
-    u = new Uint8Array(b.length);
-    for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-  }
-  if (window.DecompressionStream) return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const { data: raw, names = {}, lods = {}, rev } = JSON.parse(text),
+    bytes = s => Uint8Array.fromBase64?.(s) || Uint8Array.from(atob(s), c => c.charCodeAt(0)),
+    done = async buf => {
+      await MeshoptDecoder.ready;
+      const light = {};
+      for (const k in lods) {
+        const { n, data } = lods[k],
+          u = new Uint8Array(n * 4);
+        MeshoptDecoder.decodeGltfBuffer(u, n, 4, bytes(data), 'TRIANGLES', 'NONE');
+        light[k] = new Uint32Array(u.buffer);
+      }
+      return { buf, names, light, hd: rev === 2 };
+    };
+  const u = bytes(raw);
+  if (window.DecompressionStream) return done(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const o = (await import('fflate')).gunzipSync(u);
-  return o.buffer.slice(o.byteOffset, o.byteOffset + o.byteLength); // older phones
+  return done(o.buffer.slice(o.byteOffset, o.byteOffset + o.byteLength)); // older phones
 }
 async function fetchText(url, onProgress) {
   const stop = new AbortController();
@@ -363,6 +403,14 @@ async function fetchText(url, onProgress) {
     clearTimeout(t);
   }
 }
+/* tells the reader why there is a picture where a model should be */
+export function noThree(host) {
+  const p = document.createElement('p');
+  p.className = 'gl-note';
+  p.textContent = 'This browser cannot draw 3D, so here is a picture.';
+  host.classList.add('flat');
+  host.append(p);
+}
 class Stage {
   constructor() {
     this.ok = false;
@@ -392,6 +440,7 @@ class Stage {
       this.scene.environment = theatreLight(r);
       this.scene.environmentIntensity = 0.62;
       U.uNoise.value = noiseTexture();
+      U.uDet.value = detailTexture(Math.min(4, r.capabilities.getMaxAnisotropy()));
       this.cam = new THREE.PerspectiveCamera(30, 1, 0.02, 60);
       this.cam.position.set(0, 0, 4.4);
       this.scene.add(this.cam);
@@ -412,7 +461,7 @@ class Stage {
       o.enableDamping = true;
       o.dampingFactor = 0.08;
       o.enablePan = false;
-      o.minDistance = 0.5;
+      o.minDistance = 0.2;
       o.maxDistance = 9;
       o.rotateSpeed = 0.75;
       o.zoomSpeed = 0.7;
@@ -513,6 +562,7 @@ class Stage {
     this.dirty = true;
   }
   pan(x, y) {
+    this.to = null;
     this.px = x;
     this.py = y;
     if (this.w) {
@@ -520,6 +570,10 @@ class Stage {
       this.cam.updateProjectionMatrix();
     }
   } // shift the picture without moving the camera
+  glide(x, y) {
+    this.to = [x, y];
+    this.kick();
+  }
   applyPan() {
     if (this.px || this.py) this.cam.setViewOffset(this.w, this.h, -this.px * this.w, -this.py * this.h, this.w, this.h);
     else this.cam.clearViewOffset();
@@ -564,11 +618,13 @@ class Stage {
       if (p.mode ? p.mode !== 'solid' || p.glass : false) p.mesh.visible = false;
       if (!p.idm) {
         p.idm = idMat.clone();
-        Object.assign(p.idm.uniforms, U, { uKind: { value: p.kind || 0 }, uId: { value: p.id } });
+        Object.assign(p.idm.uniforms, U, { uKind: { value: p.kind || 0 }, uId: { value: p.id } }, p.pieces);
+        if (p.pieces) p.idm.defines = { HD_SUB: 1 };
       }
       p.idm.uniforms.uId.value = p.id;
       p.mesh.material = p.idm;
     });
+    this.detail(true);
     const env = this.scene.environment;
     this.scene.environment = null;
     this.r.setRenderTarget(this.idT);
@@ -582,6 +638,7 @@ class Stage {
       p.mesh.material = old[i * 2];
       p.mesh.visible = old[i * 2 + 1];
     });
+    this.detail(this.far);
     hid.forEach(([c, v]) => {
       c.visible = v;
     });
@@ -613,7 +670,48 @@ class Stage {
         const d = Math.hypot(i, j);
         if (d < bd) {
           bd = d;
-          best = { name: ps[id - 1].name, point: this.unproject(u, v, W, H, ((B[k + 1] + B[k + 2] / 255) / 255) * 16) };
+          best = { part: ps[id - 1], point: this.unproject(u, v, W, H, ((B[k + 1] + B[k + 2] / 255) / 255) * 16) };
+        }
+      }
+    if (!best) return null;
+    const { part, point } = best,
+      i = part.names ? this.pickPiece(part, cx - b.left, cy - b.top, (99 / W) * b.width) : -1;
+    return { name: part.name.replace(/__\w+$/, ''), point, part: part.name, ...(i >= 0 && { i, label: part.names[i] }) };
+  }
+  /* the numbered piece nearest to a point of the screen, drawn alone into a tiny picture around that point */
+  pickPiece(part, x, y, reach) {
+    const D = 25,
+      span = Math.max(9, Math.min(36, reach / 8)),
+      T = (this.pieceT ||= new THREE.WebGLRenderTarget(D, D, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })),
+      buf = new Uint8Array(D * D * 4),
+      cam = this.cam.clone(),
+      seen = this.model.group.children.map(c => [c, c.visible]),
+      mat = part.mesh.material,
+      env = this.scene.environment;
+    cam.setViewOffset(this.w, this.h, x - span / 2 - (this.px || 0) * this.w, y - span / 2 - (this.py || 0) * this.h, span, span);
+    cam.updateProjectionMatrix();
+    for (const [c] of seen) c.visible = c === part.mesh;
+    Object.assign(pieceMat.uniforms, U, { uKind: { value: part.kind }, ...part.pieces });
+    part.mesh.material = pieceMat;
+    this.scene.environment = null;
+    this.r.setRenderTarget(T);
+    this.r.setClearColor(0, 0);
+    this.r.clear();
+    this.r.render(this.scene, cam);
+    this.r.readRenderTargetPixels(T, 0, 0, D, D, buf);
+    this.r.setRenderTarget(null);
+    this.scene.environment = env;
+    part.mesh.material = mat;
+    for (const [c, v] of seen) c.visible = v;
+    let best = -1,
+      bd = 1e9;
+    for (let j = 0, k = 0; j < D; j++)
+      for (let i = 0; i < D; i++, k += 4) {
+        const n = buf[k] + buf[k + 1] * 256,
+          d = (i - 12) ** 2 + (j - 12) ** 2;
+        if (n && d < bd) {
+          bd = d;
+          best = n - 1;
         }
       }
     return best;
@@ -691,69 +789,107 @@ class Stage {
       t.a = this.unproject(b % W, Math.floor(b / W), W, H, ((B[b * 4 + 1] + B[b * 4 + 2] / 255) / 255) * 16);
     }
   }
-  async load(name, onProgress) {
-    if (this.cache.has(name)) return this.cache.get(name);
-    const url = new URL(`../models/${MODELS[name].file || name}.json`, import.meta.url);
-    const p = (async () => {
-      const text = await fetchText(url, onProgress).catch(async e => {
+  /* one file of a model: its parts, ready to draw */
+  async parts(M, file, onProgress) {
+    const url = new URL(`../models/${file}.json`, import.meta.url),
+      text = await fetchText(url, onProgress).catch(async e => {
         if (navigator.onLine === false) throw e;
         await new Promise(r => setTimeout(r, 900));
         return fetchText(url, onProgress); // a short dropout is common on mobile data
-      });
-      const buf = await unpack(text);
-      const g = await this.loader.parseAsync(buf, '');
-      g.scene.updateMatrixWorld(true);
-      const M = MODELS[name],
-        m = { name, parts: new Map(), group: new THREE.Group(), M };
-      g.scene.traverse(o => {
-        if (!o.isMesh) return;
-        const nm = (o.name || o.parent?.name || 'part').replace(/\.\d+$/, ''),
-          pa = o.geometry.attributes.position,
-          na = o.geometry.attributes.normal,
-          n = pa.count,
-          P = new Float32Array(n * 3),
-          N = new Float32Array(n * 3),
-          v = new THREE.Vector3(),
-          nm3 = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
-        for (let i = 0; i < n; i++) {
-          v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld);
-          v.toArray(P, i * 3);
-          v.fromBufferAttribute(na, i).applyMatrix3(nm3).normalize();
-          v.toArray(N, i * 3);
+      }),
+      { buf, names, light, hd } = await unpack(text),
+      g = await this.loader.parseAsync(buf, ''),
+      out = [];
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = (o.name || o.parent?.name || 'part').replace(/\.\d+$/, ''),
+        at = o.geometry.attributes,
+        n = at.position.count,
+        P = new Float32Array(n * 3),
+        N = new Float32Array(n * 3),
+        v = new THREE.Vector3(),
+        nm3 = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(at.position, i).applyMatrix4(o.matrixWorld);
+        v.toArray(P, i * 3);
+        v.fromBufferAttribute(at.normal, i).applyMatrix3(nm3).normalize();
+        v.toArray(N, i * 3);
+      }
+      const geo = new THREE.BufferGeometry(),
+        plain = (a, k) => {
+          const u = new Uint16Array(n * k);
+          for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) u[i * k + j] = a.getComponent(i, j);
+          return new THREE.BufferAttribute(u, k);
+        };
+      geo.setIndex(o.geometry.index);
+      geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+      if (at.color) geo.setAttribute('color', at.color);
+      const list = names[nm];
+      if (list) geo.setAttribute('_sub', plain(at._sub, 1));
+      if (at._uv) geo.setAttribute('_uv', plain(at._uv, 2));
+      geo.computeBoundingBox();
+      geo.computeBoundingSphere();
+      const part = { name: nm, mode: 'solid', kind: M.kinds?.(nm) || 0, hi: 0, dim: 0, tHi: 0, tDim: 0, names: list };
+      if (list) part.pieces = { uSubT: { value: null }, uSubN: { value: 0 } };
+      const solid = M.glass?.includes(nm)
+        ? glassMat()
+        : tissue({ t: tissueOf(M, nm), hd, sub: !!list, uv: !!at._uv, pieces: part.pieces, ...(M.look || {}), ...(M.looks?.[nm] || {}) });
+      solid.userData.u.uKind.value = part.kind;
+      const mesh = new THREE.Mesh(geo, solid);
+      mesh.name = nm;
+      if (solid.userData.glass) {
+        part.glass = true;
+        mesh.renderOrder = 5;
+      }
+      part.mesh = mesh;
+      part.full = geo.index;
+      part.light = light[nm] ? new THREE.BufferAttribute(n > 65535 ? light[nm] : new Uint16Array(light[nm]), 1) : geo.index; // for the view from far away
+      part.solid = solid;
+      part.c = geo.boundingBox.getCenter(new THREE.Vector3());
+      part.r = geo.boundingSphere.radius;
+      out.push(part);
+    });
+    return out;
+  }
+  async load(name, onProgress) {
+    if (this.cache.has(name)) return this.cache.get(name);
+    const M = MODELS[name],
+      p = this.parts(M, M.file || name, onProgress).then(list => {
+        const m = { name, parts: new Map(), group: new THREE.Group(), M, packs: new Map() };
+        for (const q of list) {
+          m.parts.set(q.name, q);
+          m.group.add(q.mesh);
         }
-        const geo = new THREE.BufferGeometry();
-        geo.setIndex(o.geometry.index);
-        geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
-        geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-        if (o.geometry.attributes.color) geo.setAttribute('color', o.geometry.attributes.color);
-        geo.computeBoundingBox();
-        geo.computeBoundingSphere();
-        const part = { name: nm, mode: 'solid', kind: M.kinds?.(nm) || 0, hi: 0, dim: 0, tHi: 0, tDim: 0 },
-          solid = tissue({ ...(M.look || {}), ...(M.looks?.[nm] || {}) });
-        solid.userData.u.uKind.value = part.kind;
-        const mesh = new THREE.Mesh(geo, M.glass?.includes(nm) ? glassMat() : solid);
-        mesh.name = nm;
-        if (mesh.material.userData.glass) {
-          mesh.material.userData.u.uKind.value = part.kind;
-          part.glass = true;
-          mesh.renderOrder = 5;
-        }
-        part.mesh = mesh;
-        part.solid = mesh.material;
-        part.c = geo.boundingBox.getCenter(new THREE.Vector3());
-        part.r = geo.boundingSphere.radius;
-        const st = Math.max(1, Math.floor(n / 90));
-        part.samples = [];
-        for (let i = 0; i < n; i += st)
-          part.samples.push([new THREE.Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), new THREE.Vector3(N[i * 3], N[i * 3 + 1], N[i * 3 + 2])]);
-        m.parts.set(nm, part);
-        m.group.add(mesh);
+        return m;
       });
-      return m;
-    })();
     this.cache.set(name, p);
     p.catch(() => this.cache.delete(name));
     return p;
+  }
+  /* The heavier layers of a model (bones, muscles, fine vessels) come in files of their own, when they are first asked for */
+  pack(k, onProgress) {
+    const m = this.model,
+      M = m?.M;
+    if (!M?.packs?.[k]) return Promise.resolve(false);
+    if (!m.packs.has(k)) {
+      const p = this.parts(M, M.packs[k].file, onProgress).then(list => {
+        for (const q of list) {
+          q.pack = k;
+          q.mode = 'hidden';
+          q.mesh.visible = false;
+          m.parts.set(q.name, q);
+          m.group.add(q.mesh);
+        }
+        p.ready = true;
+        if (this.model === m) this.set({ ...this.shown, still: true });
+        return true;
+      });
+      p.catch(() => m.packs.delete(k));
+      m.packs.set(k, p);
+    }
+    return m.packs.get(k);
   }
   /* Resolves with the model once it is on the screen, or with null when something else was asked for meanwhile.
      If the download fails, the picture says so and offers to try again. */
@@ -787,7 +923,9 @@ class Stage {
       const c = V(...(m.M.center || [0, 0, 0]));
       this.root.position.copy(c).multiplyScalar(-this.unit);
       this.root.updateMatrixWorld(true);
-      U.uScale.value = ((m.M.grain || 1) * 5.2) / s;
+      U.uDt.value = m.M.life ? 1 : (0.15 / s) * (m.M.grain || 1);
+      U.uAVo.value.set(...(m.M.axis?.[0] || [0.011, 0.477, 0.03]));
+      U.uAVd.value.set(...(m.M.axis?.[1] || [0.733, -0.532, 0.426])).normalize();
       this.behaviour = m.M.build ? m.M.build({ THREE, V, Flow, rbcGeometry, stage: this, model: m, U, tissue, ghostMat }) : null;
       if (this.behaviour?.group) m.group.add(this.behaviour.group);
       this.live = {};
@@ -850,21 +988,50 @@ class Stage {
       setTimeout(r, 4000);
     });
   } // resolves once the new model is really on the screen
+  /* What to show. only, hide, ghost, focus: lists of parts. show: parts from the extra files. side: 'l' or 'r', shows the layered
+     muscles on that side only, and the parts in bare only on the other. exact: only means these very parts. piece: one named piece, { part, i }. off: pieces taken away, { part: [numbers] }. solo: nothing else of that part */
   set(st = {}, jump = false) {
     const m = this.model;
     if (!m) return;
+    if (st.piece?.like) {
+      const { part, like } = st.piece, // pieces called by name: the numbers are known once their file is here
+        names = m.parts.get(part)?.names || [],
+        of = w => names.flatMap((n, i) => (n.toLowerCase().includes(w) ? [i] : [])),
+        left = l => (l.some(i => /\bleft\b/i.test(names[i])) ? l.filter(i => /\bleft\b/i.test(names[i])) : l);
+      st = { ...st, piece: { part, i: like.flatMap(of), like } };
+      if (st.labels !== false && !st.labels?.length && names.length)
+        st.labels = like.flatMap(w => {
+          const at = this.piece(part, left(of(w)))?.at;
+          return at ? [[part, w[0].toUpperCase() + w.slice(1), at]] : [];
+        });
+    }
+    this.shown = st;
     const M = m.M,
-      has = (list, n) => list && list.some(k => k === n || k === n.replace(/_[lr]$/, '')),
       base = M.start || {};
     const half = st.half?.[0] === 'r' ? '_l' : st.half?.[0] === 'l' ? '_r' : null,
-      hide = st.hide ?? base.hide ?? [],
+      hide = st.hide ?? (st.only ? null : base.hide) ?? [],
       ghost = st.ghost ?? base.ghost ?? [],
       only = st.only ?? base.only,
-      focus = st.focus ? [].concat(st.focus) : [];
+      focus = st.focus ? [].concat(st.focus) : [],
+      out = n => (st.exact ? !only.includes(n) : !has(only, n));
+    for (const k in M.packs || {})
+      if (!m.packs.has(k) && M.packs[k].parts.some(n => has(st.show, n) || has(st.only, n) || has(focus, n) || st.piece?.part === n))
+        this.pack(k).catch(() => {});
     for (const p of m.parts.values()) {
       const f = has(focus, p.name);
       let mode = 'solid';
-      if ((half && p.name.endsWith(half)) || has(hide, p.name) || (only && !has(only, p.name) && !has(ghost, p.name)) || M.proto?.includes(p.name))
+      if (
+        (half && p.name.endsWith(half)) ||
+        has(hide, p.name) ||
+        (only && out(p.name) && !has(ghost, p.name)) ||
+        ((p.pack || M.extra?.includes(p.name)) &&
+          !(p.pack === 'bones' && (has(st.only, 'muscles') || has(focus, 'muscles'))) &&
+          !p.name.includes('__') &&
+          !has(st.show, p.name) &&
+          !has(st.only, p.name)) || // only when asked for
+        (p.name.endsWith('__w') && !st.wall && !has(st.show, 'ribs')) || // vessels of the chest wall belong to the ribs
+        M.proto?.includes(p.name)
+      )
         mode = 'hidden';
       else if (has(ghost, p.name)) mode = 'ghost';
       if (f && mode !== 'solid' && !(half && p.name.endsWith(half))) mode = f && has(ghost, p.name) && st.keepGhost ? 'ghost' : 'solid';
@@ -873,7 +1040,7 @@ class Stage {
       p.mesh.visible = mode !== 'hidden';
       if (mode === 'ghost') {
         if (!p.ghost) {
-          p.ghost = ghostMat(M.ghostColor?.[p.name] || M.ghostTint || 0x9fe9e2);
+          p.ghost = ghostMat(M.ghostColor?.[p.name] || M.ghostTint || 0x9fe9e2, p.pieces);
           p.ghost.userData.u.uKind.value = p.kind;
         }
         p.mesh.material = p.ghost;
@@ -889,16 +1056,87 @@ class Stage {
         p.solid.userData.u.uTintA.value = tint ? 0.8 : 0;
         if (tint) p.solid.userData.u.uTint.value.set(tint);
       }
+      if (p.names) this.pieces(p, st);
     }
+    /* fine vessels lie on the surface of something: when that is glass or gone they would hang in the air */
+    for (const n in M.rides || {})
+      for (const p of m.parts.values())
+        if (
+          p.mode === 'solid' &&
+          stem(p.name) === n &&
+          !has(focus, p.name) &&
+          !has(st.only, p.name) &&
+          [...m.parts.values()].some(q => has(M.rides[n], q.name) && q.mode !== 'solid' && !(half && q.name.endsWith(half)))
+        ) {
+          p.mode = 'hidden';
+          p.mesh.visible = false;
+        }
     this.live = { ...(M.live || {}), ...(st.live || {}) };
     this.beat.bpm = this.live.beat || 0;
     this.breath.rpm = this.live.breathe || 0;
     this.behaviour?.state?.(this.live, st);
-    if (st.view || st.focus || jump) this.look(st.view || (jump ? 'home' : null), focus, st.zoom, jump);
+    if (!st.still && (st.view || st.focus || st.piece || jump))
+      this.look(st.view || (jump ? 'home' : null), focus, st.zoom, jump, st.piece && this.piece(st.piece.part, st.piece.i));
     if (st.auto !== undefined) this.auto = st.auto;
     this.setTags(st.labels || []);
     this.dirty = true;
     this.kick();
+  }
+  /* the numbered pieces of a part: 0 shown, 1 taken away, 2 chosen */
+  pieces(p, st) {
+    const n = p.names.length,
+      on = new Uint8Array(n),
+      off = st.off?.[p.name],
+      pick = st.piece?.part === p.name ? [].concat(st.piece.i) : [],
+      bare = st.side && st.bare?.includes(p.name),
+      other = st.side && (bare || has(['muscles', 'muscles_deep'], p.name)) ? ((st.side === 'l') !== !!bare ? /\bright\b/i : /\bleft\b/i) : null;
+    let any = false;
+    for (let i = 0; i < n; i++) {
+      if (off?.includes(i) || (other && other.test(p.names[i])) || (st.solo && p.names && st.piece?.part === p.name && !pick.includes(i))) on[i] = 1;
+      if (pick.includes(i)) on[i] = 2;
+      any ||= on[i] > 0;
+    }
+    const u = p.pieces;
+    if (any) {
+      if (!u.uSubT.value) {
+        const t = (u.uSubT.value = new THREE.DataTexture(new Uint8Array(n * 4), n, 1));
+        t.minFilter = t.magFilter = THREE.NearestFilter;
+      }
+      const t = u.uSubT.value;
+      for (let i = 0; i < n; i++) t.image.data[i * 4] = on[i];
+      t.needsUpdate = true;
+    }
+    u.uSubN.value = any ? n : 0;
+  }
+  /* where a piece is, and how big: also gives a point on it for its label */
+  piece(name, i) {
+    const p = this.model?.parts.get(name);
+    if (!p?.names) return null;
+    const want = [].concat(i),
+      key = want.join(),
+      memo = (p.where ||= new Map());
+    if (!memo.has(key)) {
+      const s = p.mesh.geometry.attributes._sub.array,
+        a = p.mesh.geometry.attributes.position.array,
+        box = new THREE.Box3(),
+        v = new THREE.Vector3(),
+        c = new THREE.Vector3(),
+        at = new THREE.Vector3();
+      for (let k = 0; k < s.length; k++) if (want.includes(s[k])) box.expandByPoint(v.fromArray(a, k * 3));
+      if (box.isEmpty()) return null;
+      box.getCenter(c);
+      let d = 1e9;
+      for (let k = 0; k < s.length; k++)
+        if (want.includes(s[k])) {
+          const q = v.fromArray(a, k * 3).distanceToSquared(c) - (v.z - c.z) * 0.002;
+          if (q < d) {
+            d = q;
+            at.copy(v);
+          }
+        }
+      memo.set(key, { box, c, r: box.getSize(new THREE.Vector3()).length() / 2, at });
+    }
+    return memo.get(key);
   }
   setLive(l) {
     const m = this.model;
@@ -909,7 +1147,7 @@ class Stage {
     this.behaviour?.state?.(this.live, {});
     this.kick();
   }
-  look(view, focus = [], zoom = 1, jump = false) {
+  look(view, focus = [], zoom = 1, jump = false, piece = null) {
     const M = this.model.M,
       asp = this.cam.aspect || 1,
       raw = typeof view === 'string' ? M.views?.[view] || VIEWS[view] : view,
@@ -919,7 +1157,7 @@ class Stage {
       near = Math.max(1, 0.92 / asp);
     let dist = 4.4 * fit;
     const dir = vw?.dir ? V(...vw.dir).normalize() : this.cam.position.clone().sub(this.ctl.target).normalize();
-    const fs = focus.map(f => [...this.model.parts.values()].filter(p => p.name === f || p.name.replace(/_[lr]$/, '') === f)).flat();
+    const fs = focus.map(f => [...this.model.parts.values()].filter(p => !p.name.includes('__') && has([f], p.name))).flat();
     if (vw?.at) {
       tgt.copy(
         V(...vw.at)
@@ -927,7 +1165,10 @@ class Stage {
           .add(this.root.position),
       );
     }
-    if (vw?.dist) dist = vw.dist * near;
+    if (piece) {
+      tgt.copy(piece.c).multiplyScalar(this.unit).add(this.root.position);
+      dist = Math.min(dist, Math.max(this.shown?.near || 0.42, piece.r * this.unit * 4.4) * near);
+    } else if (vw?.dist) dist = vw.dist * near;
     else if (fs.length && !M.proto) {
       const b = new THREE.Box3();
       fs.forEach(p => b.union(p.mesh.geometry.boundingBox));
@@ -977,10 +1218,10 @@ class Stage {
     this.tags = [];
     if (!this.model) return;
     for (const raw of names) {
-      const [n, txt] = Array.isArray(raw) ? raw : [raw];
-      const ps = [...this.model.parts.values()].filter(p => p.name === n || p.name.replace(/_[lr]$/, '') === n),
+      const [n, txt, at] = Array.isArray(raw) ? raw : [raw];
+      const ps = at ? [] : [...this.model.parts.values()].filter(p => has([n], p.name)),
         sp = this.model.M.spots?.[n];
-      if (!ps.length && !sp) continue;
+      if (!ps.length && !sp && !at) continue;
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'tag';
@@ -991,7 +1232,7 @@ class Stage {
       d.setAttribute('r', 3);
       this.svg.append(l, d);
       this.lay.append(b);
-      this.tags.push({ n, ps, sp: sp && V(...sp), b, l, d, a: null });
+      this.tags.push({ n, ps, sp: at || (sp && V(...sp)), b, l, d, a: null });
     }
     this.tagT = 0;
     this.dirty = true;
@@ -1121,7 +1362,7 @@ class Stage {
       [0, L],
       [1, R],
     ]) {
-      const at = t => (side ? w - mg - t.wb : mg);
+      const at = t => (side ? w - Math.max(mg, this.opt?.tagRight || 0) - t.wb : mg);
       if (fresh && col.length) this.stack(col, at, top, bot);
       for (const t of col) {
         const x = at(t);
@@ -1218,6 +1459,17 @@ class Stage {
       this.ctl.target.lerp(this.follow.tb, k);
       if (this.cam.position.distanceTo(this.follow.b) < 0.002) this.follow = null;
     }
+    if (this.to) {
+      const k = 1 - Math.exp(-dt * 6),
+        [x, y] = this.to;
+      this.px += (x - this.px) * k;
+      this.py += (y - this.py) * k;
+      if (Math.abs(x - this.px) + Math.abs(y - this.py) < 0.0008) this.pan(x, y);
+      else {
+        this.applyPan();
+        this.cam.updateProjectionMatrix();
+      }
+    }
     this.ctl.autoRotate = !!this.auto && !reduced && now - (this.touched || 0) > 5000 && !this.fly;
     this.ctl.autoRotateSpeed = this.auto || 0;
     this.ctl.update(dt);
@@ -1230,11 +1482,12 @@ class Stage {
         if (u) {
           u.uHi.value = p.hi;
           if (u.uDim) u.uDim.value = p.dim;
-          if (u.uA) u.uA.value = 1 - p.dim * 0.45;
+          if (u.uA) u.uA.value = (1 - p.dim * 0.45) * (this.model.M.thin || 1);
         }
       }
     this.behaviour?.update?.(dt, this.t, this);
     this.onFrame?.(dt, this);
+    this.detail();
     this.r.render(this.scene, this.cam);
     if (this.waits) {
       const w = this.waits;
@@ -1244,6 +1497,18 @@ class Stage {
     this.placeTags(now);
     this.tune(now);
     this.raf = requestAnimationFrame(n => this.frame(n));
+  }
+  /* seen from far away a part needs fewer triangles; the change happens at a size where the eye cannot tell */
+  detail(all) {
+    if (!this.model) return;
+    const d = this.cam.position.distanceTo(this.ctl.target),
+      far = all ?? (this.far ? d > 2.5 : d > 2.9);
+    if (all === undefined) this.far = far;
+    for (const p of this.model.parts.values()) {
+      const g = p.mesh.geometry,
+        want = far ? p.light : p.full;
+      if (g.index !== want) g.setIndex(want);
+    }
   }
   tune(now) {
     this.fc = (this.fc || 0) + 1;

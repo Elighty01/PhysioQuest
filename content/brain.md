@@ -66,7 +66,7 @@ When the fire alarm rings, the guard opens the doors at once. He phones the mana
 - Opening the doors = The motor response
 - The phone call to the manager = Pain reaching the brain
 ! The manager can overrule. If the hot dish holds your dinner, your brain can send orders down to hold on.
-@ home | only brain spinal_cord nerves | hide none | ghost skin | live nerve=1 | focus nerves
+@ knee | only spinal_cord nerves muscles leg_bones pelvis | hide none | ghost skin | side l | piece muscles:rectus femoris+vastus lateralis+vastus medialis
 ## Five links in the chain
 Every reflex has a receptor, a sensory neuron, a link in the cord, a motor neuron and an effector. The **knee jerk** is the simplest of all. A tap stretches the thigh muscle, and the sensory neuron connects directly to the motor neuron: one synapse, about 30 milliseconds.
 ?order Put the withdrawal reflex in order
@@ -76,7 +76,7 @@ Every reflex has a receptor, a sensory neuron, a link in the cord, a motor neuro
 4. A motor neuron fires
 5. The biceps contracts and the arm bends
 : The message to the brain leaves at step three, and arrives after the arm has moved.
-@ torso | only spinal_cord nerves muscles | hide none | ghost skin
+@ arm | only muscles arm_bones ribs spinal_cord | hide none | ghost skin | piece muscles:biceps brachii+triceps brachii
 ## Relax the opposite muscle
 To bend your arm, the biceps must pull **and** the triceps must let go. The same signal that excites one inhibits the other, through an inhibitory neuron in the cord. This is [[reciprocal inhibition]]. Without it, muscles would fight each other.
 * Reflex times

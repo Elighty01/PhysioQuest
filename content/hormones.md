@@ -167,7 +167,7 @@ $ lab glucose Eat, run and inject, and watch the sugar
 @ home | focus pelvis | only pelvis heart brain kidney_l kidney_r small_intestine thyroid | ghost skin brain | labels pelvis
 ## Why the body cares so much
 Ninety-nine per cent of your calcium is in bone. The one per cent outside runs your heartbeat, your nerves, your muscles and your clotting. So the blood level is guarded more tightly than almost anything else, and bone is spent to protect it.
-@ neck | focus thyroid | labels thyroid
+@ throat | only thyroid airways oesophagus arteries veins | hide none | ghost skin | piece thyroid:parathyroid gland
 ## Four grains of rice
 Behind the thyroid sit four [[parathyroid]] glands, each the size of a grain of rice. When calcium falls even slightly they release **parathyroid hormone** (PTH) within seconds.
 @ belly | hide liver stomach large_intestine spleen pancreas gallbladder bile_duct muscles nerves | focus kidney_l kidney_r small_intestine pelvis | labels kidney_r small_intestine pelvis

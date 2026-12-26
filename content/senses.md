@@ -74,10 +74,10 @@ Press a drawing pin with your thumb. The same push that feels gentle on the wide
 - The narrow point = The footplate of the stapes
 - The wood = The fluid of the inner ear
 ! The bones are also a safety device. Two tiny muscles stiffen the chain in loud noise. They need about a tenth of a second, so they are too slow for a gunshot.
-@ inner | live sound pitch=0.85 | focus cochlea | labels cochlea
+@ inner | live sound pitch=0.85 | focus cochlea hair_cells | labels cochlea
 ## A piano rolled into a snail
 The [[cochlea]] is a coiled tube split by a flexible strip, the **basilar membrane**. Near the entrance it is narrow and stiff and answers to **high** notes. At the tip it is wide and floppy and answers to **low** notes. Every pitch has its place. Watch the glow move as the pitch changes.
-@ inner | live sound pitch=0.15 | focus cochlea
+@ inner | live sound pitch=0.15 | focus hair_cells cochlea auditory_nerve | labels hair_cells auditory_nerve
 ## Hairs that open gates
 On the strip sit about 16,000 [[hair cells]] with bristles on top. When the strip ripples, the bristles bend, tiny links pull channels open, and potassium rushes **in**. The cell signals to the nerve. Outer hair cells even dance in time, and amplify faint sounds.
 ? High-pitched sounds are detected…
@@ -114,9 +114,9 @@ The decibel scale is logarithmic. Every 3 dB doubles the energy, so the safe tim
 
 == touch | Touch, pain and balance | 8 | skinblock
 > Close your eyes and touch your nose. You just used a sense most people cannot name.
-@ front | focus nerve_endings | labels nerve_endings epidermis dermis
+@ front | focus nerve_endings | labels meissner pacini free_end
 ## A skin full of microphones
-Different endings hear different things. Some respond to a light brush, some to pressure, some to vibration, some to stretch. Bare endings report heat, cold and damage. The fingertips are packed with them; the back is almost empty. That is why you cannot tell if one pin or two is touching your back.
+Different endings hear different things. **Meissner corpuscles** feel a light brush. **Pacinian corpuscles**, layered like an onion, feel vibration. Others answer to pressure or stretch. Bare endings report heat, cold and damage. The fingertips are packed with them; the back is almost empty. That is why you cannot tell if one pin or two is touching your back.
 @ front | focus nerve_endings | labels nerve_endings
 ## Getting used to it
 Many receptors shout when something changes and then go quiet. That is [[adaptation]]. You stop feeling your clothes a minute after dressing. Pain receptors hardly adapt at all, and that is deliberate.
@@ -137,7 +137,7 @@ Rub a bruised knee and it hurts less. Touch fibres excite small inhibitory cells
 - The warmth of your hand stops blood from reaching the elbow
 - The brain can only feel one thing at a time, so pain must wait
 : Large touch fibres close the gate in the cord.
-@ ear:canals | focus semicircular_canals | labels semicircular_canals | live sound=0
+@ ear:canals | focus semicircular_canals vestibule | labels semicircular_canals vestibule | live sound=0
 ## Which way is up
 Beside the cochlea, three fluid-filled hoops, the [[semicircular canals]], sense turning. When your head turns, the fluid lags behind and bends the hairs. Next to them, tiny chalk crystals on a jelly sense gravity and speeding up. Spin, stop, and the fluid keeps going: that is dizziness.
 * Touch and pain
@@ -186,7 +186,7 @@ Every other sense stops at the thalamus first. Smell goes directly to the cortex
 - Mucus covers the tongue and makes it numb
 - The brain switches off taste during an infection
 : Taste is fine. Try salt or sugar and you will notice them. What you miss is smell.
-@ home | focus insula | nodim | labels insula
+@ home | ghost frontal_lobe temporal_lobe motor_cortex sensory_cortex parietal_lobe | hide white_matter arteries veins | focus insula | labels insula
 ## Why each taste exists
 Sweet means energy. Umami means protein. Salt means sodium. Sour may mean spoiled or unripe. Bitter often means poison, so we are most sensitive to bitter, and children more than adults. All five are found all over the tongue.
 * Taste and smell

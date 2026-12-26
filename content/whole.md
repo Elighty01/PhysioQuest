@@ -72,7 +72,7 @@ When the mains fail, the battery takes over at once, but only for moments. The s
 - The small generator = Glycolysis without oxygen
 - The big power station = Mitochondria with oxygen
 ! The three do not take turns neatly. They all start at once, and only their share changes.
-@ home | hide nerves | live flow beat=160 breathe=34 | focus heart lung_l lung_r muscles | labels heart lung_l
+@ torso | hide nerves ribs | side r | live flow beat=160 breathe=34 | focus heart lung_l muscles | labels heart lung_l muscles
 ## Steady running
 Now everything fits together. Muscle takes up to 85% of the blood. The heart pumps three to four times more. Breathing rises tenfold or more. Carbon dioxide and oxygen in arterial blood hardly change, which is astonishing. Muscles also take more **out** of each litre of blood, because heat and acid make haemoglobin let go.
 ? In healthy people running at sea level, what usually limits the maximum?

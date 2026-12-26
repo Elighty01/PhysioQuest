@@ -229,18 +229,26 @@ async function profile() {
     }
   } catch {}
 }
+// on a website: models and pictures that an older version saved go before the first of them is asked for
+const SITE = !window.claude && 'serviceWorker' in navigator && 'caches' in window && location.protocol === 'https:',
+  SAVED = 3, // raise this number when you replace a model, a picture, a font or a library
+  old = async () => {
+    const all = (await caches.keys()).filter(k => k.startsWith('pq-') && k !== `pq-${SAVED}`);
+    await Promise.all(all.map(k => caches.delete(k)));
+    return all.length;
+  };
 shell();
+const dropped = SITE && (await old().catch(() => 0));
 route();
 cloud();
 profile();
 // on a website: keep a copy, so the app also opens without internet
-if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') {
-  const first = !navigator.serviceWorker.controller,
-    used = () => [location.href.split('#')[0], ...performance.getEntriesByType('resource').map(x => x.name)];
-  navigator.serviceWorker
-    .register('sw.js')
-    .then(() => navigator.serviceWorker.ready)
-    .then(r => first && setTimeout(() => r.active?.postMessage({ keep: used() }), 6000)) // what the first visit has already loaded
-    .catch(() => {});
+if (SITE) {
+  const sw = navigator.serviceWorker,
+    used = () => [location.href.split('#')[0], ...performance.getEntriesByType('resource').map(x => x.name)],
+    keep = () => setTimeout(() => sw.controller?.postMessage({ keep: used() }), 6000);
+  sw.addEventListener('controllerchange', keep); // what this visit loaded before the helper took over
+  if (dropped) keep(); // the older helper may stay in charge for a while: it saves this version too
+  sw.register(`sw.js?v=${SAVED}`).catch(() => {});
 }
 window.claude?.hot?.snapshot?.(() => ({ hash: location.hash }));

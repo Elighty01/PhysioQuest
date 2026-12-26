@@ -62,12 +62,12 @@ Parasympathetic nerves release nitric oxide. Arteries open, spongy tissue fills 
 @ home | live endo=0.15 follicle=0.3 | labels uterus endometrium ovary_l tube_l
 ## Day 1: a new start
 The cycle is counted from the first day of bleeding. The lining of the womb, the [[endometrium]], is shed. In the ovary a handful of [[follicles]], each holding one egg, begin to grow under the influence of **FSH**.
-@ home | live endo=0.55 follicle=0.8 | focus ovary_l endometrium | labels ovary_l endometrium
+@ home | live endo=0.55 follicle=0.8 | focus ovary_l ovary_r follicles endometrium | labels ovary_l endometrium
 ## Days 6 to 13: building
 The growing follicles make [[oestrogen]]. It rebuilds the lining and holds FSH back, so that only the strongest follicle survives. This first half can be longer or shorter. It explains why some cycles take 25 days and others 35.
-@ ovary | live endo=0.7 follicle=1 egg=1 | focus ovary_l tube_l | labels ovary_l tube_l
+@ ovary | live endo=0.7 follicle=1 egg=1 | focus ovary_l tube_l fimbriae follicles | labels follicles fimbriae tube_l
 ## Day 14, more or less: release
-When oestrogen stays high for about two days, something unusual happens. It stops holding the pituitary back and starts driving it. [[LH]] shoots up, and about 36 hours after the surge begins the follicle bursts. That is [[ovulation]]. Positive feedback, with a clear end.
+When oestrogen stays high for about two days, something unusual happens. It stops holding the pituitary back and starts driving it. [[LH]] shoots up, and about 36 hours after the surge begins the follicle bursts. That is [[ovulation]], and the soft **fimbriae** of the tube sweep the egg in. Positive feedback, with a clear end.
 @ home | live endo=1 follicle=0.5 | focus endometrium ovary_l | labels endometrium ovary_l
 ## Days 15 to 28: waiting
 What is left of the follicle turns into the [[corpus luteum]] and makes [[progesterone]]. The lining becomes thick, soft and full of sugar. Body temperature rises by about half a degree. If no embryo arrives, the corpus luteum dies after about 14 days, hormones crash, and the lining is shed.

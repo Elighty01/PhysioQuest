@@ -220,11 +220,16 @@ const loadPeer = () =>
     const s = document.createElement('script');
     s.src = 'vendor/peerjs.min.js';
     s.onload = () => ok(window.Peer);
-    s.onerror = () => no(new Error('Could not load the connection library'));
+    s.onerror = () => {
+      peerLib = null; // so that the next try loads it again
+      s.remove();
+      no(new Error('Could not load the live class part of the app. Check your internet and try again.'));
+    };
     document.head.append(s);
   }));
 const pause = ms => new Promise(r => setTimeout(r, ms)),
-  NOROOM = 'No room with that code is open';
+  NOROOM = 'No room with that code is open',
+  NOLINK = 'Could not connect to that room. Some mobile networks block direct links between phones. Try again, or put both phones on Wi-Fi.';
 class PeerRoom extends Room {
   // a star: whoever opened the room relays for everyone; if they vanish, the next in line takes over
   static async open(code, first, create) {
@@ -267,7 +272,7 @@ class PeerRoom extends Room {
       } catch (e) {
         if (fresh || e?.type !== 'unavailable-id') throw e;
       }
-    await this.join(hid);
+    await this.join(hid, fresh ? 20000 : 12000); // the first link can take a while on mobile data
   }
   serve(pr) {
     this.pr = pr;
@@ -295,7 +300,7 @@ class PeerRoom extends Room {
     });
     this.tell(); // that error means someone took over while this page slept
   }
-  async join(hid) {
+  async join(hid, wait) {
     this.hub = false;
     const pr = (this.pr = await this.make(null));
     this.id = pr.id;
@@ -303,8 +308,8 @@ class PeerRoom extends Room {
       const c = (this.c = pr.connect(hid, { reliable: true })),
         t = setTimeout(() => {
           pr.destroy();
-          no(new Error(NOROOM));
-        }, 12000);
+          no(new Error(NOLINK));
+        }, wait); // a wrong code is refused at once, so this is a room that cannot be reached
       pr.on('error', e => {
         clearTimeout(t);
         no(e.type === 'peer-unavailable' ? new Error(NOROOM) : e);

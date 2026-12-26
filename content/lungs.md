@@ -77,7 +77,7 @@ You scoop out a cup at a time and pour a cup back. The bucket never runs dry, so
 - Vital capacity
 - Expiratory reserve
 : It measures only air that moves. The part that never leaves needs another method, such as breathing helium.
-@ home | live breathe=12 air | focus trachea bronchi | labels trachea bronchi
+@ home | ghost lung_l_upper lung_l_lower lung_r_upper lung_r_middle lung_r_lower | hide pulmonary_artery pulmonary_veins | live breathe=12 air | focus trachea bronchi | labels trachea bronchi
 ## Air that goes nowhere
 Of each 500 mL breath, about 150 mL only fills the pipes, where no exchange happens. This is [[dead space]]. Fresh air reaching the alveoli is (500 − 150) × 14, about 4.9 litres a minute. Short shallow breaths waste a much greater share. That is why slow and deep beats quick and shallow.
 ?num Tidal volume 400 mL, dead space 150 mL, 20 breaths a minute. What is alveolar ventilation, in litres a minute? | 5 | 0.1 | L/min

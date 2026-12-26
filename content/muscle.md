@@ -117,10 +117,10 @@ A third filament, titin, runs from the Z disc to the middle and works as a sprin
 @ home | live release=1 | labels terminal vesicles receptors
 ## The one synapse that never says maybe
 A motor nerve ends on a muscle fibre at the [[neuromuscular junction]]. One impulse releases about a hundred vesicles of **acetylcholine**. That is far more than needed, so every nerve impulse makes the fibre fire. There is no voting here.
-@ muscle:home | focus nerve single_fibre | labels nerve single_fibre
+@ muscle:tunnels | focus end_plate t_tubules reticulum single_fibre nerve | labels end_plate t_tubules reticulum
 ## Down into the fibre
 The impulse spreads along the fibre and dives inside through narrow tunnels, the [[T-tubules]]. That matters. A fibre is thick, and its centre must contract at the same moment as its edge.
-@ sarcomere:near | live slide=0.2 | focus thin_filament
+@ sarcomere:near | live slide=0.2 | focus thin_filament reticulum | labels reticulum thin_filament
 ## Calcium lifts the guard
 Next to each tunnel lies a calcium store, the [[sarcoplasmic reticulum]]. The impulse opens it and calcium floods the fibre.
 At rest, a long protein called **tropomyosin** covers the sites where myosin wants to grab. Calcium binds **troponin**, which pulls tropomyosin aside. The sites are bare, and the heads start to row.
@@ -189,7 +189,7 @@ For a gentle glide, two rowers are enough. For speed, wake more rowers, and shor
 - All at once
 - A random mixture
 : Small motor nerve cells reach threshold first. This is the size principle.
-@ body:home | only muscles arteries heart | hide none | ghost skin | live flow beat=140 breathe=26 | focus muscles
+@ body:calf | only muscles leg_bones | hide none | ghost skin | piece muscles:soleus+gastrocnemius | live beat=140
 ## Sprinters and marathoners
 **Slow fibres** are red with myoglobin, full of mitochondria, and can work for hours. **Fast fibres** are paler, pull hard, burn sugar without oxygen, and tire within a minute. Your calf’s soleus is mostly slow. The muscles that move your eyes are mostly fast.
 * Fuel, in the order it is used

@@ -19,7 +19,7 @@ few minutes.
 
 After the first visit the site also opens without internet. Code and lessons are always fetched fresh when there is a
 connection. Models, pictures, fonts and libraries are kept on the visitor's device, so when you replace one of those,
-raise the number in `V` at the top of `sw.js`.
+raise the number `SAVED` near the end of `js/main.js`.
 
 ## Live rooms
 
@@ -50,6 +50,8 @@ Each file in `content/` is one module in plain text. Save, reload, done.
     == id | Title | minutes | model      a new lesson
     > One line that hooks the reader
     @ view | focus aorta | labels aorta  what the 3D model does while this part is read
+    @ body:calf | piece muscles:soleus+gastrocnemius    lights up single named pieces of the body
+    @ body:torso | focus heart muscles | side r          shows the muscles on one side only
     ## A heading, then paragraphs with **bold** and [[key terms]]
     ~ Title of an analogy                then text, "- everyday thing = body part", and "! where it breaks"
     * Title of a table                   then "- name: value"
@@ -65,11 +67,13 @@ Each file in `content/` is one module in plain text. Save, reload, done.
 | --- | --- |
 | `content/` | The course, one text file per module |
 | `js/stage.js`, `js/models.js`, `js/parts.js` | The 3D theatre, how each model behaves, and the names of its parts |
+| `js/tissue.js` | What muscle, bone, lung, fat and the rest look like close up |
+| `js/explorer.js`, `js/atlas.js` | The layers of the body, the search box, and a line about each of its 1,600 named pieces |
 | `js/labs/`, `js/games/`, `js/views/` | Labs, games and pages |
 | `js/physio.js` | The body simulation, ECG, nerve and gas equations |
 | `js/net.js` | Live rooms and high scores |
-| `models/` | 3D models: a compressed `.glb` inside `.json`, so that every web host serves it |
-| `plates/` | Pictures rendered in Blender |
+| `models/` | 3D models: a compressed `.glb` inside `.json`, so that every web host serves it. The body comes in four files: the organs first, then bones, muscles and fine vessels |
+| `plates/` | Still pictures of the models, for the moment before a model has loaded and for devices without 3D |
 
 ## Please review before teaching with it
 

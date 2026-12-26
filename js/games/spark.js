@@ -27,7 +27,6 @@ export function start(ctx) {
     R = rng('spark' + ctx.seed),
     H = hud({ sc: 'points', c: 'streak', v: 'm/s' });
   ctx.hud.prepend(H);
-  U.uScale.value = 0.5;
   const sky = canvasTexture(4, 256, g => {
     const q = g.createLinearGradient(0, 0, 0, 256);
     q.addColorStop(0, '#032b2b');

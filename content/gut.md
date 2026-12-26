@@ -109,9 +109,9 @@ For every hydrogen ion pumped into the stomach, one bicarbonate goes into the bl
 
 == absorb | Breaking and taking | 9 | villus
 > Unfold the lining of your small intestine and it would cover a small flat. It is where you become what you eat.
-@ home | live absorb | labels villi villus_cut lacteal capillary_vein
+@ home | live absorb | labels villi brush_border crypts lacteal
 ## Folds on folds on folds
-The wall is folded. The folds are covered in [[villi]], little fingers half a millimetre high. Each cell on a villus has its own brush of microvilli. Together they give about 30 square metres. Every cell is replaced within about five days.
+The wall is folded. The folds are covered in [[villi]], little fingers half a millimetre high. Each cell on a villus has its own brush of microvilli. Together they give about 30 square metres. Every cell is replaced within about five days, by stem cells deep in the **crypts**.
 @ cut | live absorb | focus villus_cut capillary_vein | labels villus_cut capillary_vein
 ## Carbohydrates: cut to single sugars
 **Amylase** in saliva and pancreatic juice cuts starch into short chains. Enzymes sitting on the brush make the last cut. Only single sugars get in. Glucose and galactose ride with sodium, and fructose uses its own carrier. They all leave by the capillaries.

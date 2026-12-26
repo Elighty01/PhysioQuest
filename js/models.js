@@ -1,5 +1,7 @@
 // Registry of 3D models: size, framing, default look and living behaviour. Coordinates are Blender metres (x left of patient, y back, z up).
 import { PARTS } from './parts.js';
+import { AIR, BODY, GUT, HEART_WAY } from './bodypaths.js';
+import { MICRO } from './micropaths.js';
 const RED = 0xb81f14,
   BLUE = 0x3b45b8,
   NA = 0xff8a34,
@@ -10,379 +12,37 @@ const RED = 0xb81f14,
   URINE = 0xf2c63c;
 export const partName = (n, model) => PARTS[model]?.[n]?.[0] || PARTS[model]?.[n.replace(/_[lr]$/, '')]?.[0] || n.replace(/_/g, ' ');
 export const partInfo = (n, model) => PARTS[model]?.[n] || PARTS[model]?.[n.replace(/_[lr]$/, '')] || null;
+/* which living surface a part wears (see tissue.js) */
+const LOOKS = [
+  [/^(skull|spine|ribs|arm_bones|leg_bones|pelvis)/, 'bone'],
+  [/^muscles|diaphragm/, 'muscle'],
+  [/^heart$|ventricle$|atrium$|^septum$|papillary/, 'heart'],
+  [/conduction/, 'nerve'],
+  [/^lung/, 'lung'],
+  [/^liver/, 'liver'],
+  [/^spleen/, 'spleen'],
+  [/gallbladder|bile_duct/, 'sac'],
+  [/stomach|intestine|oesophagus|bladder|ureter|colon|duodenum|jejunum|ileum|rectum|appendix/, 'gut'],
+  [/pancreas|adrenal|thyroid|thymus|pituitary|gland/, 'gland'],
+  [/^kidney/, 'kidney'],
+  [/^brain|lobe|cortex_|cerebell|cingulate|insula/, 'brain'],
+  [/^(thalamus|hypothalamus|hippocampus|amygdala|basal|pineal|ventricles)/, 'deep'],
+  [/^(corpus|white|fornix|optic_pathway|olfactory)/, 'nerve'],
+  [/^eyes?$|sclera/, 'eye'],
+  [/airways|trachea|larynx|bronch/, 'gristle'],
+  [/arter|vein|aorta|vessel|^[is]vc$|capillar/, 'vessel'],
+  [/nerve|spinal_cord|medulla|pons|midbrain/, 'nerve'],
+  [/^skin|pinna/, 'skin'],
+  [/fat/, 'fat'],
+];
+export const tissueOf = (M, n) => M.tissue?.(n) || LOOKS.find(([r]) => r.test(n))?.[1] || 'flesh';
+/* centre of the valve ring and the way to the tip of the heart (three.js axes) */
+const HEART = [
+  [0.012, 0.492, 0.025],
+  [0.69, -0.6, 0.405],
+];
 const mir = p => p.map(([x, y, z]) => [-x, y, z]);
 const PATH = {
-  right: [
-    [-0.028, -0.022, 0.572],
-    [-0.028, -0.026, 0.53],
-    [-0.022, -0.038, 0.492],
-    [-0.012, -0.044, 0.47],
-    [0.004, -0.05, 0.456],
-    [0.022, -0.066, 0.446],
-    [0.03, -0.07, 0.46],
-    [0.024, -0.06, 0.488],
-    [0.018, -0.043, 0.509],
-    [0.021, -0.03, 0.532],
-    [0.04, -0.012, 0.541],
-    [0.062, -0.002, 0.54],
-  ],
-  right2: [
-    [-0.026, -0.018, 0.405],
-    [-0.024, -0.024, 0.44],
-    [-0.018, -0.036, 0.468],
-    [-0.004, -0.046, 0.46],
-    [0.014, -0.06, 0.444],
-    [0.028, -0.072, 0.452],
-    [0.024, -0.06, 0.488],
-    [0.018, -0.043, 0.509],
-    [0.018, -0.026, 0.533],
-    [0.002, -0.006, 0.534],
-    [-0.024, 0.002, 0.53],
-  ],
-  left: [
-    [0.05, 0.012, 0.506],
-    [0.034, 0.006, 0.504],
-    [0.018, -0.002, 0.498],
-    [0.024, -0.012, 0.48],
-    [0.04, -0.03, 0.462],
-    [0.056, -0.05, 0.446],
-    [0.05, -0.046, 0.462],
-    [0.026, -0.034, 0.484],
-    [0.009, -0.028, 0.497],
-    [-0.002, -0.03, 0.522],
-    [0.0, -0.024, 0.556],
-    [0.01, -0.004, 0.572],
-    [0.018, 0.016, 0.555],
-    [0.018, 0.026, 0.505],
-  ],
-  left2: [
-    [-0.034, 0.008, 0.5],
-    [-0.014, 0.002, 0.5],
-    [0.008, -0.004, 0.496],
-    [0.024, -0.014, 0.478],
-    [0.046, -0.034, 0.458],
-    [0.06, -0.054, 0.442],
-    [0.052, -0.052, 0.458],
-    [0.028, -0.036, 0.483],
-    [0.009, -0.028, 0.497],
-    [-0.003, -0.03, 0.525],
-    [-0.002, -0.02, 0.56],
-    [-0.004, -0.018, 0.585],
-  ],
-  sa: [
-    [-0.026, -0.03, 0.519],
-    [-0.026, -0.045, 0.502],
-    [-0.012, -0.043, 0.486],
-    [0.004, -0.03, 0.476],
-  ],
-  sa2: [
-    [-0.026, -0.03, 0.519],
-    [-0.012, -0.022, 0.512],
-    [-0.002, -0.02, 0.494],
-    [0.004, -0.03, 0.476],
-  ],
-  lb: [
-    [0.004, -0.03, 0.476],
-    [0.013, -0.036, 0.473],
-    [0.022, -0.043, 0.47],
-    [0.038, -0.049, 0.458],
-    [0.053, -0.06, 0.444],
-    [0.066, -0.066, 0.434],
-    [0.073, -0.055, 0.44],
-    [0.07, -0.036, 0.455],
-  ],
-  lb2: [
-    [0.004, -0.03, 0.476],
-    [0.022, -0.043, 0.47],
-    [0.034, -0.047, 0.461],
-    [0.046, -0.036, 0.455],
-    [0.06, -0.024, 0.46],
-    [0.062, -0.012, 0.472],
-  ],
-  rb: [
-    [0.004, -0.03, 0.476],
-    [0.022, -0.043, 0.47],
-    [0.026, -0.06, 0.455],
-    [0.034, -0.076, 0.438],
-    [0.028, -0.084, 0.44],
-    [0.01, -0.08, 0.452],
-    [-0.004, -0.072, 0.456],
-  ],
-  airL: [
-    [-0.002, -0.046, 0.69],
-    [-0.002, -0.034, 0.64],
-    [-0.003, -0.018, 0.596],
-    [-0.005, 0.004, 0.546],
-    [0.02, 0.01, 0.524],
-    [0.044, 0.012, 0.508],
-    [0.066, 0.004, 0.478],
-    [0.08, -0.01, 0.44],
-  ],
-  airL2: [
-    [-0.002, -0.046, 0.69],
-    [-0.003, -0.018, 0.596],
-    [-0.005, 0.004, 0.546],
-    [0.02, 0.01, 0.524],
-    [0.044, 0.008, 0.516],
-    [0.06, -0.014, 0.54],
-    [0.066, -0.024, 0.566],
-  ],
-  airR: [
-    [-0.002, -0.046, 0.69],
-    [-0.003, -0.018, 0.596],
-    [-0.005, 0.005, 0.546],
-    [-0.018, 0.007, 0.533],
-    [-0.04, 0.01, 0.514],
-    [-0.066, 0.006, 0.48],
-    [-0.082, -0.006, 0.44],
-  ],
-  airR2: [
-    [-0.002, -0.046, 0.69],
-    [-0.003, -0.018, 0.596],
-    [-0.005, 0.005, 0.546],
-    [-0.022, 0.008, 0.532],
-    [-0.044, 0.0, 0.54],
-    [-0.06, -0.018, 0.56],
-    [-0.068, -0.024, 0.58],
-  ],
-  armL: [
-    [-0.002, -0.03, 0.522],
-    [0, -0.024, 0.556],
-    [0.006, -0.011, 0.569],
-    [0.014, -0.004, 0.573],
-    [0.019, -0.006, 0.59],
-    [0.0255, -0.0085, 0.611],
-    [0.045, -0.012, 0.6215],
-    [0.075, -0.015, 0.61],
-    [0.11, -0.004, 0.573],
-    [0.15, 0.016, 0.527],
-    [0.2, 0.024, 0.482],
-    [0.25, 0.02, 0.387],
-    [0.3, 0.014, 0.288],
-    [0.35, 0.008, 0.192],
-    [0.395, -0.004, 0.098],
-    [0.425, -0.014, 0.057],
-    [0.45, -0.022, 0.037],
-  ],
-  armR: [
-    [-0.002, -0.03, 0.522],
-    [-0.002, -0.026, 0.55],
-    [-0.006, -0.0225, 0.567],
-    [-0.014, -0.024, 0.585],
-    [-0.0235, -0.024, 0.604],
-    [-0.03, -0.0225, 0.6135],
-    [-0.045, -0.018, 0.6215],
-    [-0.075, -0.015, 0.61],
-    [-0.11, -0.004, 0.573],
-    [-0.15, 0.016, 0.527],
-    [-0.2, 0.024, 0.482],
-    [-0.25, 0.02, 0.387],
-    [-0.3, 0.014, 0.288],
-    [-0.35, 0.008, 0.192],
-    [-0.395, -0.004, 0.098],
-    [-0.425, -0.014, 0.057],
-    [-0.45, -0.022, 0.037],
-  ],
-  legL: [
-    [-0.002, -0.03, 0.522],
-    [0, -0.024, 0.556],
-    [0.008, -0.002, 0.566],
-    [0.016, 0.016, 0.552],
-    [0.013, 0.027, 0.52],
-    [0.011, 0.031, 0.496],
-    [0.013, 0.031, 0.462],
-    [0.014, 0.027, 0.428],
-    [0.013, 0.022, 0.394],
-    [0.013, 0.016, 0.36],
-    [0.013, 0, 0.326],
-    [0.014, -0.01, 0.292],
-    [0.013, -0.019, 0.258],
-    [0.012, -0.023, 0.224],
-    [0.0115, -0.0235, 0.196],
-    [0.0205, -0.0255, 0.17],
-    [0.034, -0.019, 0.142],
-    [0.0475, -0.02, 0.11],
-    [0.0655, -0.036, 0.062],
-    [0.083, -0.036, 0.01],
-    [0.108, -0.022, -0.06],
-    [0.126, -0.01, -0.14],
-    [0.137, -0.004, -0.26],
-    [0.144, 0.018, -0.42],
-    [0.156, 0.054, -0.56],
-    [0.176, 0.076, -0.7],
-    [0.194, 0.079, -0.83],
-  ],
-  legR: [
-    [-0.002, -0.03, 0.522],
-    [0, -0.024, 0.556],
-    [0.008, -0.002, 0.566],
-    [0.016, 0.016, 0.552],
-    [0.013, 0.027, 0.52],
-    [0.011, 0.031, 0.496],
-    [0.013, 0.031, 0.462],
-    [0.014, 0.027, 0.428],
-    [0.013, 0.022, 0.394],
-    [0.013, 0.016, 0.36],
-    [0.013, 0, 0.326],
-    [0.014, -0.01, 0.292],
-    [0.013, -0.019, 0.258],
-    [0.012, -0.023, 0.224],
-    [0.0115, -0.0235, 0.196],
-    [-0.002, -0.0265, 0.172],
-    [-0.022, -0.024, 0.146],
-    [-0.043, -0.0235, 0.112],
-    [-0.0655, -0.036, 0.062],
-    [-0.083, -0.036, 0.01],
-    [-0.108, -0.022, -0.06],
-    [-0.126, -0.01, -0.14],
-    [-0.137, -0.004, -0.26],
-    [-0.144, 0.018, -0.42],
-    [-0.156, 0.054, -0.56],
-    [-0.176, 0.076, -0.7],
-    [-0.194, 0.079, -0.83],
-  ],
-  headL: [
-    [-0.002, -0.03, 0.522],
-    [0, -0.024, 0.556],
-    [0.008, -0.014, 0.572],
-    [0.012, -0.016, 0.584],
-    [0.018, -0.02, 0.6],
-    [0.028, -0.018, 0.66],
-    [0.03, -0.012, 0.73],
-    [0.024, -0.01, 0.775],
-  ],
-  headR: [
-    [-0.002, -0.03, 0.522],
-    [-0.002, -0.026, 0.55],
-    [-0.006, -0.0225, 0.567],
-    [-0.014, -0.024, 0.585],
-    [-0.02, -0.022, 0.602],
-    [-0.028, -0.018, 0.66],
-    [-0.03, -0.012, 0.73],
-    [-0.024, -0.01, 0.775],
-  ],
-  vlegL: [
-    [0.185, 0.088, -0.83],
-    [0.167, 0.086, -0.7],
-    [0.147, 0.064, -0.56],
-    [0.135, 0.028, -0.42],
-    [0.127, 0.004, -0.26],
-    [0.116, -0.006, -0.14],
-    [0.098, -0.018, -0.06],
-    [0.074, -0.034, 0.008],
-    [0.064, -0.038, 0.038],
-    [0.0582, -0.0375, 0.062],
-    [0.052, -0.029, 0.08],
-    [0.045, -0.016, 0.098],
-    [0.037, -0.003, 0.116],
-    [0.03, -0.008, 0.134],
-    [0.021, -0.014, 0.152],
-    [0.008, -0.018, 0.17],
-    [-0.003, -0.02, 0.205],
-    [-0.007, -0.019, 0.248],
-    [-0.014, -0.014, 0.282],
-    [-0.021, -0.006, 0.316],
-    [-0.028, 0.006, 0.35],
-    [-0.027, 0.011, 0.384],
-    [-0.022, 0.004, 0.418],
-    [-0.021, -0.011, 0.452],
-    [-0.022, -0.024, 0.48],
-  ],
-  vlegR: [
-    [-0.185, 0.088, -0.83],
-    [-0.167, 0.086, -0.7],
-    [-0.147, 0.064, -0.56],
-    [-0.135, 0.028, -0.42],
-    [-0.127, 0.004, -0.26],
-    [-0.116, -0.006, -0.14],
-    [-0.098, -0.018, -0.06],
-    [-0.074, -0.034, 0.008],
-    [-0.058, -0.04, 0.038],
-    [-0.0482, -0.0412, 0.062],
-    [-0.045, -0.034, 0.08],
-    [-0.041, -0.026, 0.098],
-    [-0.034, -0.013, 0.116],
-    [-0.027, -0.013, 0.134],
-    [-0.019, -0.017, 0.152],
-    [-0.012, -0.018, 0.17],
-    [-0.003, -0.02, 0.205],
-    [-0.007, -0.019, 0.248],
-    [-0.014, -0.014, 0.282],
-    [-0.021, -0.006, 0.316],
-    [-0.028, 0.006, 0.35],
-    [-0.027, 0.011, 0.384],
-    [-0.022, 0.004, 0.418],
-    [-0.021, -0.011, 0.452],
-    [-0.022, -0.024, 0.48],
-  ],
-  varmL: [
-    [0.445, -0.014, 0.029],
-    [0.42, -0.006, 0.049],
-    [0.39, 0.004, 0.09],
-    [0.345, 0.016, 0.184],
-    [0.295, 0.022, 0.28],
-    [0.245, 0.028, 0.379],
-    [0.195, 0.032, 0.474],
-    [0.145, 0.024, 0.519],
-    [0.114, -0.007, 0.562],
-    [0.086, -0.021, 0.594],
-    [0.064, -0.0235, 0.603],
-    [0.047, -0.027, 0.604],
-    [0.037, -0.028, 0.597],
-    [0.028, -0.025, 0.588],
-    [0.019, -0.025, 0.58],
-    [0.01, -0.028, 0.573],
-    [0.001, -0.031, 0.569],
-    [-0.01, -0.031, 0.563],
-    [-0.024, -0.025, 0.553],
-    [-0.026, -0.019, 0.535],
-    [-0.027, -0.021, 0.515],
-    [-0.024, -0.026, 0.492],
-  ],
-  varmR: [
-    [-0.445, -0.014, 0.029],
-    [-0.42, -0.006, 0.049],
-    [-0.39, 0.004, 0.09],
-    [-0.345, 0.016, 0.184],
-    [-0.295, 0.022, 0.28],
-    [-0.245, 0.028, 0.379],
-    [-0.195, 0.032, 0.474],
-    [-0.145, 0.024, 0.519],
-    [-0.114, -0.007, 0.562],
-    [-0.086, -0.021, 0.594],
-    [-0.066, -0.0235, 0.599],
-    [-0.051, -0.026, 0.5935],
-    [-0.042, -0.025, 0.587],
-    [-0.033, -0.0235, 0.579],
-    [-0.026, -0.024, 0.563],
-    [-0.026, -0.019, 0.535],
-    [-0.027, -0.021, 0.515],
-    [-0.024, -0.026, 0.492],
-  ],
-  vheadL: [
-    [0.03, 0.01, 0.775],
-    [0.04, 0, 0.74],
-    [0.04, -0.01, 0.66],
-    [0.034, -0.014, 0.61],
-    [0.026, -0.024, 0.586],
-    [0.01, -0.028, 0.573],
-    [-0.01, -0.031, 0.563],
-    [-0.024, -0.025, 0.553],
-    [-0.026, -0.019, 0.535],
-    [-0.027, -0.021, 0.515],
-    [-0.024, -0.026, 0.492],
-  ],
-  vheadR: [
-    [-0.03, 0.01, 0.775],
-    [-0.04, 0, 0.74],
-    [-0.04, -0.01, 0.66],
-    [-0.036, -0.016, 0.612],
-    [-0.032, -0.022, 0.582],
-    [-0.026, -0.024, 0.563],
-    [-0.026, -0.019, 0.535],
-    [-0.027, -0.021, 0.515],
-    [-0.024, -0.026, 0.492],
-  ],
   axon: [
     [-0.058, 0, 0],
     [-0.03, 0.006, 0.004],
@@ -390,62 +50,6 @@ const PATH = {
     [0.04, 0.006, 0.002],
     [0.074, 0, -0.002],
     [0.092, -0.002, 0],
-  ],
-  aff: [
-    [-0.052, 0.004, 0.062],
-    [-0.036, 0.002, 0.06],
-    [-0.022, 0.001, 0.054],
-    [-0.014, 0, 0.05],
-  ],
-  eff: [
-    [-0.014, 0, 0.05],
-    [-0.022, -0.001, 0.046],
-    [-0.034, -0.003, 0.04],
-    [-0.046, -0.006, 0.036],
-    [-0.05, -0.008, 0.02],
-  ],
-  tub: [
-    [-0.0005, 0, 0.05],
-    [0.008, 0, 0.05],
-    [0.015, 0.004, 0.055],
-    [0.012, 0.01, 0.062],
-    [0.004, 0.008, 0.066],
-    [0.002, -0.002, 0.07],
-    [0.01, -0.008, 0.07],
-    [0.019, -0.006, 0.064],
-    [0.024, 0.002, 0.058],
-    [0.03, 0.007, 0.062],
-    [0.029, 0.001, 0.07],
-    [0.036, -0.006, 0.068],
-    [0.038, -0.004, 0.058],
-    [0.034, 0.002, 0.05],
-    [0.027, 0.003, 0.044],
-    [0.024, 0.002, 0.034],
-    [0.023, 0.001, 0.022],
-    [0.023, 0, 0.004],
-    [0.023, 0, -0.022],
-    [0.023, 0, -0.046],
-    [0.0245, 0, -0.06],
-    [0.0285, 0, -0.0655],
-    [0.0325, 0, -0.06],
-    [0.034, 0, -0.044],
-    [0.034, 0, -0.018],
-    [0.034, 0, 0.008],
-    [0.033, -0.002, 0.026],
-    [0.026, -0.007, 0.036],
-    [0.012, -0.01, 0.042],
-    [-0.004, -0.009, 0.046],
-    [-0.012, -0.01, 0.052],
-    [-0.006, -0.013, 0.06],
-    [0.006, -0.015, 0.056],
-    [0.018, -0.014, 0.052],
-    [0.03, -0.013, 0.054],
-    [0.04, -0.01, 0.048],
-    [0.046, -0.004, 0.046],
-    [0.052, 0, 0.044],
-    [0.052, 0, 0.01],
-    [0.052, 0, -0.03],
-    [0.052, 0, -0.074],
   ],
 };
 const vs = (V, a) => a.map(p => V(...p));
@@ -472,30 +76,30 @@ const ease = t => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
 function heartLife({ THREE, V, Flow, rbcGeometry, stage }, open) {
   const g = new THREE.Group(),
     geo = rbcGeometry(0.0021, 10, 4),
-    R = new Flow([vs(V, PATH.right), vs(V, PATH.right2)], {
+    R = new Flow([vs(V, HEART_WAY.right), vs(V, HEART_WAY.right2)], {
       n: open ? 78 : 70,
       geo,
       color: BLUE,
       speed: 3.0,
       spread: 0.0046,
-      from: open ? 0.19 : 0,
-      to: open ? 0.74 : 1,
+      from: open ? 0.2 : 0,
+      to: open ? 0.52 : 1,
     }),
-    L = new Flow([vs(V, PATH.left), vs(V, PATH.left2)], {
+    L = new Flow([vs(V, HEART_WAY.left), vs(V, HEART_WAY.left2)], {
       n: open ? 84 : 76,
       geo,
       color: RED,
       speed: 3.6,
       spread: 0.0048,
       seed: 3,
-      from: open ? 0.06 : 0,
-      to: open ? 0.66 : 1,
+      from: open ? 0.05 : 0,
+      to: open ? 0.42 : 1,
     });
   g.add(R.mesh, L.mesh);
-  const C = ['sa', 'sa2', 'lb', 'lb2', 'rb'].map(k => new THREE.CatmullRomCurve3(vs(V, PATH[k]))),
+  const C = ['sa', 'sa2', 'lb', 'lb2', 'rb'].map(k => new THREE.CatmullRomCurve3(vs(V, HEART_WAY[k]))),
     S = C.map((_, i) => spark(THREE, 0xffd257, i < 2 ? 0.0034 : 0.004)),
     node = spark(THREE, 0xfff0b0, 0.0052);
-  node.position.copy(V(-0.026, -0.03, 0.519));
+  node.position.copy(V(-0.0278, -0.0221, 0.5449));
   S.forEach(s => g.add(s));
   g.add(node);
   let st = {};
@@ -527,15 +131,22 @@ function heartLife({ THREE, V, Flow, rbcGeometry, stage }, open) {
 export const MODELS = {
   body: {
     title: 'The human body',
-    kb: 1151,
+    kb: 1586,
     size: 1.86,
     center: [0, 0, 0],
     fw: 0.6,
     grain: 5,
     near: 1.3,
-    look: { coat: 0.5, bump: 0.7, grain: 0.8 },
+    life: true,
+    axis: HEART,
+    packs: {
+      bones: { file: 'body-bones', parts: ['skull', 'spine', 'ribs', 'arm_bones', 'leg_bones'] },
+      muscles: { file: 'body-muscles', parts: ['muscles', 'muscles_deep'] },
+      fine: { file: 'body-fine', parts: [] },
+    },
     ghostTint: 0x8fe8e0,
-    start: { ghost: ['skin'], hide: ['muscles', 'nerves'] },
+    extra: ['thymus'],
+    start: { ghost: ['skin'], hide: ['nerves'] },
     live: { beat: 70, breathe: 14 },
     kinds: n => ({ heart: 1, lung_l: 2, lung_r: 2, liver: 6, stomach: 6, spleen: 6, gallbladder: 6, bile_duct: 6 })[n] || 0,
     views: {
@@ -547,34 +158,36 @@ export const MODELS = {
       neck: { dir: [0.1, -1, 0.05], at: [0, 0, 0.64], dist: 1.25 },
       kidneys: { dir: [0.12, -1, 0.1], at: [0, 0, 0.27], dist: 1.25 },
       glands: { dir: [0.1, -1, 0.04], at: [0, 0, 0.47], dist: 2.05 },
+      arm: { dir: [1, -0.42, 0.05], at: [0.2, 0.01, 0.43], dist: 1.1 },
+      knee: { dir: [0.35, -1, 0.05], at: [0.08, 0, -0.3], dist: 1.75 },
+      calf: { dir: [-0.35, 1, 0.08], at: [0.08, 0, -0.6], dist: 1.25 },
+      throat: { dir: [0.35, 1, 0.12], at: [0, 0, 0.67], dist: 0.42 },
+      sternum: { dir: [0.25, -1, 0.05], at: [0, 0, 0.42], dist: 1.9 },
       back: [0.1, 1, 0.05],
     },
     build({ THREE, V, Flow, rbcGeometry, stage }) {
       const g = new THREE.Group(),
-        geo = rbcGeometry(0.0076, 9, 3),
-        on2 = l => l.map(k => vs(V, PATH[k])),
-        A = on2(['armL', 'armR', 'legL', 'legR', 'headL', 'headR']),
-        B = on2(['vlegL', 'vlegR', 'varmL', 'varmR', 'vheadL', 'vheadR']),
-        a = new Flow(A, { n: 168, geo, color: 0xff3a22, emissive: 0.5, speed: 46, spread: 0.0028 }),
-        b = new Flow(B, { n: 150, geo, color: 0x5a68ff, emissive: 0.45, speed: 26, spread: 0.0032, seed: 5 });
+        geo = rbcGeometry(0.0072, 9, 3),
+        on2 = l => l.flatMap(k => ['L', 'R'].map(s => vs(V, BODY[k + s]))),
+        a = new Flow(on2(['arm', 'ulna', 'leg', 'shin', 'head']), { n: 210, geo, color: 0xff3a22, emissive: 0.5, speed: 46, spread: 0.0026 }),
+        b = new Flow(on2(['vleg', 'vsaph', 'varm', 'vceph', 'vhead']), {
+          n: 190,
+          geo,
+          color: 0x5a68ff,
+          emissive: 0.45,
+          speed: 26,
+          spread: 0.0028,
+          seed: 5,
+        });
       g.add(a.mesh, b.mesh);
       let on = false,
-        s = spark(THREE, 0xffe27a, 0.02),
-        nv = new THREE.CatmullRomCurve3(
-          vs(V, [
-            [0.45, -0.018, 0.035],
-            [0.35, 0.022, 0.194],
-            [0.25, 0.034, 0.389],
-            [0.16, 0.028, 0.525],
-            [0.05, 0.036, 0.6],
-            [0.004, 0.03, 0.64],
-            [0, 0.02, 0.74],
-            [0, 0.0, 0.83],
-          ]),
-        ),
         sg = 0;
-      s.visible = false;
-      g.add(s);
+      const roads = [BODY.nerve, BODY.nerveLeg].map(r => new THREE.CatmullRomCurve3(vs(V, r))),
+        s = roads.map(() => spark(THREE, 0xffe27a, 0.02));
+      s.forEach(x => {
+        x.visible = false;
+        g.add(x);
+      });
       return {
         group: g,
         state(l) {
@@ -588,38 +201,49 @@ export const MODELS = {
             a.update(dt, k);
             b.update(dt, k);
           }
-          s.visible = !!sg;
-          if (sg) {
-            const p = (t * 0.9) % 1;
-            nv.getPointAt(sg > 0 ? p : 1 - p, s.position);
-          }
+          s.forEach((x, i) => {
+            x.visible = !!sg;
+            if (!sg) return;
+            const p = (t * (i ? 0.62 : 0.9) + i * 0.4) % 1;
+            roads[i].getPointAt(sg > 0 ? p : 1 - p, x.position);
+          });
         },
       };
     },
   },
   heart: {
     title: 'The heart',
-    kb: 540,
-    size: 0.166,
-    center: [0.022, -0.036, 0.488],
-    fw: 0.86,
+    rides: { coronary_arteries: ['left_ventricle', 'right_ventricle'], cardiac_veins: ['left_ventricle', 'right_ventricle'] },
+    kb: 1107,
+    size: 0.186,
+    center: [0.02, -0.022, 0.512],
+    fw: 0.8,
     near: 1.7,
+    life: true,
+    axis: HEART,
     kinds: () => 1,
     start: { hide: ['conduction_system'] },
     live: { beat: 66 },
     ghostTint: 0xffb3a6,
     looks: { conduction_system: { grain: 0.2, bump: 0.1 } },
-    spots: { sa_node: [-0.026, -0.03, 0.519], av_node: [0.004, -0.03, 0.476], bundle: [0.018, -0.04, 0.4715], purkinje: [0.066, -0.066, 0.434] },
+    spots: {
+      sa_node: [-0.0278, -0.0221, 0.5449],
+      av_node: [0.0047, -0.01, 0.4808],
+      bundle: [0.0235, -0.0292, 0.4698],
+      purkinje: [0.0621, -0.0593, 0.452],
+    },
     views: { home: [0.14, -1, 0.12], base: [-0.2, -0.4, 1] },
     build: c => heartLife(c, false),
   },
   'heart-open': {
     title: 'The heart, opened',
-    kb: 318,
+    kb: 1113,
     size: 0.152,
-    center: [0.016, -0.034, 0.48],
+    center: [0.021, -0.028, 0.487],
     fw: 0.92,
     near: 1.5,
+    life: true,
+    axis: HEART,
     kinds: () => 1,
     live: { beat: 60, flow: 1 },
     views: { home: [0.2038, -0.5187, 0.8303], left: [0.75, -0.45, 0.6], right: [-0.35, -0.6, 0.7] },
@@ -628,21 +252,20 @@ export const MODELS = {
   },
   lungs: {
     title: 'The lungs',
-    kb: 635,
-    size: 0.37,
-    center: [0, -0.01, 0.505],
-    fw: 0.8,
-    grain: 1.5,
+    kb: 1385,
+    size: 0.42,
+    center: [0, -0.01, 0.503],
+    fw: 0.72,
     near: 1.6,
-    look: { grain: 0.8 },
-    kinds: n => (n.startsWith('lung_') || n === 'bronchi' ? 2 : n === 'diaphragm' ? 3 : 0),
+    life: true,
+    kinds: n => (n.startsWith('lung_') || n === 'bronchi' || n.startsWith('pulmonary') ? 2 : n === 'diaphragm' ? 3 : 0),
     live: { breathe: 13 },
     ghostTint: 0xffc9c2,
     start: { hide: [] },
     views: { home: [0.15, -1, 0.06] },
     build({ THREE, V, Flow, stage }) {
       const g = new THREE.Group(),
-        P = ['airL', 'airL2', 'airR', 'airR2'].map(k => vs(V, PATH[k])),
+        P = Object.values(AIR).map(p => vs(V, p)),
         a = new Flow(P, { n: 90, geo: new THREE.SphereGeometry(0.0021, 8, 6), color: O2, emissive: 0.7, speed: 9, spread: 0.004, tumble: false });
       g.add(a.mesh);
       let on = 0;
@@ -666,7 +289,9 @@ export const MODELS = {
   },
   alveolus: {
     title: 'Alveoli',
-    kb: 389,
+    tissue: n => (/capillaries/.test(n) ? 'vessel' : 'film'),
+    looks: { alveoli: { coat: 0.35, rough: 0.44 }, bronchiole: { coat: 0.35 } },
+    kb: 997,
     size: 0.15,
     center: [0, 0.004, 0.024],
     fw: 0.86,
@@ -757,7 +382,10 @@ export const MODELS = {
   },
   kidney: {
     title: 'The kidney, opened',
-    kb: 322,
+    rides: { arteries: ['cortex'], veins: ['cortex'] },
+    life: true,
+    tissue: n => ({ cortex: 'renal', pyramids: 'renal', columns: 'kidney', calyces: 'gut', renal_pelvis: 'gut' })[n],
+    kb: 727,
     size: 0.14,
     center: [0.066, 0.018, 0.298],
     fw: 0.8,
@@ -836,7 +464,9 @@ export const MODELS = {
   },
   nephron: {
     title: 'One nephron',
-    kb: 386,
+    tissue: n => (/capillaries|venules/.test(n) ? 'vessel' : 'film'),
+    looks: { afferent: { coat: 0.45 }, efferent: { coat: 0.45 }, collecting_duct: { coat: 0.5 } },
+    kb: 1360,
     size: 0.16,
     center: [0.002, 0, 0.002],
     fw: 0.78,
@@ -848,13 +478,15 @@ export const MODELS = {
       loop: { dir: [0.12, -1, 0.06], at: [0.03, 0, -0.028], dist: 2.3 },
     },
     ghostTint: 0xffe1a8,
-    spots: { macula: [0.022, -0.012, 0.052] },
+    spots: { macula: [-0.0262, -0.003, 0.0505] },
     build({ THREE, V, Flow, rbcGeometry }) {
       const g = new THREE.Group(),
+        W = MICRO.nephron,
+        [s0, s1, s2, s3] = W.share, // where the proximal tubule, the two limbs and the distal tubule end
         geo = rbcGeometry(0.0013, 9, 3),
-        a = new Flow([vs(V, PATH.aff)], { n: 14, geo, color: 0xff3a22, emissive: 0.35, speed: 2.2, spread: 0.0012 }),
-        e = new Flow([vs(V, PATH.eff)], { n: 14, geo, color: 0xd1302a, emissive: 0.3, speed: 1.8, spread: 0.0008, seed: 2 }),
-        tub = new THREE.CatmullRomCurve3(vs(V, PATH.tub), false, 'centripetal'),
+        a = new Flow([vs(V, W.aff)], { n: 14, geo, color: 0xff3a22, emissive: 0.35, speed: 2.2, spread: 0.0012 }),
+        e = new Flow([vs(V, W.eff)], { n: 14, geo, color: 0xd1302a, emissive: 0.3, speed: 1.8, spread: 0.0008, seed: 2 }),
+        tub = new THREE.CatmullRomCurve3(vs(V, W.tub), false, 'centripetal'),
         N = 150,
         m = new THREE.InstancedMesh(
           new THREE.SphereGeometry(0.00125, 8, 6),
@@ -893,11 +525,11 @@ export const MODELS = {
             let s = 1;
             const leave =
                 q.out < 0.62
-                  ? 0.02 + (q.out / 0.62) * 0.3
+                  ? 0.02 + (q.out / 0.62) * (s0 - 0.04)
                   : q.out < 0.78
-                    ? 0.36 + (q.out - 0.62) * 0.6
+                    ? s0 + ((q.out - 0.62) / 0.16) * (s1 - s0)
                     : q.out < 0.78 + 0.17 * adh
-                      ? 0.84 + (q.out - 0.78) * 0.7
+                      ? s3 + 0.02 + ((q.out - 0.78) / 0.17) * (0.94 - s3)
                       : 9,
               d = u - leave;
             if (d > 0) {
@@ -910,8 +542,8 @@ export const MODELS = {
             P.y += Math.sin(q.a) * 0.0014;
             M.makeScale(s, s, s).setPosition(P);
             m.setMatrixAt(i, M);
-            c.copy(cW).lerp(cY, u > 0.8 ? ((u - 0.8) / 0.2) * (0.25 + 0.75 * adh) : u > 0.38 && u < 0.52 ? 0.35 : 0.05);
-            if (q.k === 0 && u < 0.2) c.copy(cG);
+            c.copy(cW).lerp(cY, u > s3 ? ((u - s3) / (1 - s3)) * (0.25 + 0.75 * adh) : u > s0 && u < (s1 + s2) / 2 ? 0.35 : 0.05);
+            if (q.k === 0 && u < s0 * 0.8) c.copy(cG);
             m.setColorAt(i, c);
           });
           m.instanceMatrix.needsUpdate = true;
@@ -922,28 +554,29 @@ export const MODELS = {
   },
   brain: {
     title: 'The brain',
-    kb: 819,
-    size: 0.178,
-    center: [0, 0.001, 0.83],
+    rides: { arteries: ['frontal_lobe', 'parietal_lobe', 'temporal_lobe'], veins: ['frontal_lobe', 'parietal_lobe', 'temporal_lobe'] },
+    kb: 1989,
+    size: 0.182,
+    center: [0, 0.003, 0.856],
     fh: 0.92,
     near: 1.7,
-    grain: 1.2,
-    look: { coat: 0.55, bump: 0.6, grain: 0.7 },
+    life: true,
     start: { hide: ['white_matter'] },
+    thin: 0.5, // so many folds: a fainter glass
     ghostTint: 0xffcfc4,
-    views: { home: [0.95, -0.55, 0.3], medial: { dir: [1, -0.12, 0.05] }, front: [0.1, -1, 0.15], below: [0.2, -0.5, -1], top: [0.1, -0.3, 1] },
+    views: { home: [1, -0.22, 0.24], medial: { dir: [1, -0.12, 0.05] }, front: [0.1, -1, 0.15], below: [0.2, -0.5, -1], top: [0.1, -0.3, 1] },
   },
   neuron: {
     title: 'A neuron',
-    kb: 288,
-    size: 0.225,
-    center: [0.006, 0, 0.002],
+    tissue: n => (/soma|axon|terminals/.test(n) ? 'nerve' : 'film'),
+    kb: 1057,
+    size: 0.284,
+    center: [-0.019, 0, -0.003],
     fh: 0.56,
     near: 1.2,
     wide: 1,
     live: { spark: 0.5 },
-    start: { hide: ['nucleus'] },
-    looks: { myelin: { coat: 0.8, rough: 0.3 } },
+    looks: { myelin: { coat: 0.6, rough: 0.36 } },
     spots: { node: [-0.0245, 0.0062, 0.004], hillock: [-0.056, 0, 0.003] },
     views: {
       home: [0.12, -1, 0.32],
@@ -1016,10 +649,13 @@ export const MODELS = {
   },
   synapse: {
     title: 'A synapse',
-    kb: 344,
-    size: 0.142,
-    center: [0, 0, 0.03],
-    fw: 0.92,
+    tissue: n => (/terminal|postsynaptic|glia/.test(n) ? 'flesh' : 'film'),
+    look: { bump: 0.6, grain: 0.7 },
+    looks: { terminal: { coat: 0.3, rough: 0.48 }, postsynaptic: { coat: 0.3, rough: 0.48 }, glia: { coat: 0.12, rough: 0.6 } },
+    kb: 1201,
+    size: 0.176,
+    center: [0, 0, 0.024],
+    fw: 0.74,
     near: 1.3,
     live: { release: 1 },
     spots: { cleft: [0.02, 0.0, -0.004] },
@@ -1042,7 +678,7 @@ export const MODELS = {
           return m;
         },
         ca = mk(24, 0.0008, 0x7fd0ff, 0.8),
-        ve = mk(5, 0.0033, 0xf7cf72, 0.1),
+        ve = mk(5, 0.0024, 0xe0b05a, 0.06),
         nt = mk(90, 0.00072, 0xffe9a0, 0.75),
         M = new THREE.Matrix4(),
         P = new THREE.Vector3(),
@@ -1130,7 +766,8 @@ export const MODELS = {
   },
   muscle: {
     title: 'Muscle, unwrapped',
-    kb: 420,
+    tissue: n => (/epimysium|tendon|fascicles/.test(n) ? 'muscle' : /capillar|artery|vein/.test(n) ? 'vessel' : 'film'),
+    kb: 1020,
     size: 0.238,
     center: [-0.011, 0, 0],
     fh: 0.5,
@@ -1140,8 +777,9 @@ export const MODELS = {
       home: [0.55, -1, 0.36],
       end: { dir: [0.9, -0.8, 0.3], at: [0.04, 0, 0], dist: 2.0 },
       fibre: { dir: [0.45, -1, 0.25], at: [0.08, 0, 0], dist: 1.45 },
+      tunnels: { dir: [0.3, -1, 0.3], at: [0.066, -0.002, 0], dist: 0.75 },
     },
-    spots: { nmj: [0.052, -0.006, 0.002] },
+    spots: { nmj: [0.0572, -0.0048, 0.0002] },
     build({ model, stage }) {
       let on = 0;
       return {
@@ -1160,13 +798,14 @@ export const MODELS = {
   },
   sarcomere: {
     title: 'One sarcomere',
-    kb: 152,
+    kb: 277,
     size: 0.15,
     center: [0, 0, 0],
     fh: 0.56,
     wide: 1,
     near: 1.2,
-    proto: ['thick_filament', 'thin_filament', 'z_disc', 'm_line'],
+    tissue: () => 'film',
+    proto: ['thick_filament', 'thick_light', 'thin_filament', 'thin_light', 'titin', 'z_disc', 'm_line'],
     live: { slide: 1 },
     views: { home: [0.3, -1, 0.36], end: [1, -0.5, 0.2], near: { dir: [0.2, -1, 0.3], at: [0.022, 0, 0], dist: 1.7 } },
     spots: {
@@ -1181,24 +820,38 @@ export const MODELS = {
         s = 0.0112,
         cs = [];
       for (let j = -2; j < 3; j++) for (let i = -2; i < 3; i++) cs.push([s * (i + 0.5 * (Math.abs(j) % 2)), s * 0.866 * j]);
-      const thick = new THREE.InstancedMesh(G('thick_filament').geometry, G('thick_filament').material, cs.length),
-        th = [];
-      cs.forEach(([y, z]) => {
+      const th = [],
+        many = (n, k) => {
+          const I = new THREE.InstancedMesh(G(n).geometry, G(n).material, k);
+          I.frustumCulled = false;
+          g.add(I);
+          return I;
+        },
+        inner = cs.map(([y, z]) => Math.abs(y - s * 0.25) < s * 1.4 && Math.abs(z) < s * 1.2); // rods deep inside get the plain copy
+      cs.forEach(([y, z], i) => {
         for (const [a, b] of [
           [s * 0.5, s * 0.289],
           [s * 0.5, -s * 0.289],
         ])
-          th.push([y + a, z + b]);
+          th.push([y + a, z + b, inner[i]]);
       });
-      const tl = new THREE.InstancedMesh(G('thin_filament').geometry, G('thin_filament').material, th.length * 2),
+      const nIn = inner.filter(Boolean).length,
+        tIn = th.filter(q => q[2]).length,
+        thick = many('thick_filament', cs.length - nIn),
+        thickIn = many('thick_light', nIn),
+        tl = many('thin_filament', (th.length - tIn) * 2),
+        tlIn = many('thin_light', tIn * 2),
+        ti = many('titin', cs.length * 2),
         M = new THREE.Matrix4(),
         Q = new THREE.Quaternion(),
+        P = new THREE.Vector3(),
+        S = new THREE.Vector3(),
         Y = new THREE.Vector3(0, 1, 0),
-        one = new THREE.Vector3(1, 1, 1);
-      thick.frustumCulled = tl.frustumCulled = false;
+        one = new THREE.Vector3(1, 1, 1),
+        put = [0, 0];
       cs.forEach(([y, z], i) => {
         M.compose(V(0, y, z), Q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), i * 1.3), one);
-        thick.setMatrixAt(i, M);
+        (inner[i] ? thickIn : thick).setMatrixAt(put[+inner[i]]++, M);
       });
       const zd = new THREE.Mesh(G('z_disc').geometry, G('z_disc').material),
         ml = new THREE.Mesh(G('m_line').geometry, G('m_line').material);
@@ -1218,18 +871,29 @@ export const MODELS = {
         },
         zR = split(1),
         zL = split(-1);
-      g.add(thick, tl, zR, zL, ml);
+      g.add(zR, zL, ml);
       let mode = 1,
         c = 0;
       const lay = c => {
         const d = c * 0.0235;
-        th.forEach(([y, z], i) => {
+        const n = [0, 0];
+        th.forEach(([y, z, deep]) => {
+          const I = deep ? tlIn : tl,
+            k = n[+deep]++;
           M.compose(V(-0.066 + d, y, z), Q.identity(), one);
-          tl.setMatrixAt(i * 2, M);
+          I.setMatrixAt(k * 2, M);
           M.compose(V(0.066 - d, y, z), Q.setFromAxisAngle(Y, Math.PI), one);
-          tl.setMatrixAt(i * 2 + 1, M);
+          I.setMatrixAt(k * 2 + 1, M);
         });
-        tl.instanceMatrix.needsUpdate = true;
+        // titin: springs between the end walls and the thick filaments, squeezed as the walls come closer
+        const len = Math.max(0.001, 0.066 - d - 0.0398);
+        cs.forEach(([y, z], i) => {
+          M.compose(P.copy(V(-0.066 + d, y, z)), Q.identity(), S.set(len, 1, 1));
+          ti.setMatrixAt(i * 2, M);
+          M.compose(P.copy(V(0.066 - d, y, z)), Q.setFromAxisAngle(Y, Math.PI), S.set(len, 1, 1));
+          ti.setMatrixAt(i * 2 + 1, M);
+        });
+        tl.instanceMatrix.needsUpdate = tlIn.instanceMatrix.needsUpdate = ti.instanceMatrix.needsUpdate = true;
         zR.position.x = -d;
         zL.position.x = d;
       };
@@ -1238,7 +902,10 @@ export const MODELS = {
         group: g,
         tap: [
           ['thick_filament', thick],
+          ['thick_filament', thickIn],
           ['thin_filament', tl],
+          ['thin_filament', tlIn],
+          ['titin', ti],
           ['z_disc', zR],
           ['z_disc', zL],
           ['m_line', ml],
@@ -1261,13 +928,14 @@ export const MODELS = {
   membrane: {
     title: 'The cell membrane',
     file: 'proteins',
-    kb: 118,
+    tissue: () => 'film',
+    kb: 615,
     size: 0.176,
     center: [0, 0.006, 0.004],
     fh: 0.62,
     wide: 1,
     near: 1.2,
-    proto: ['na_channel', 'k_channel', 'aquaporin', 'pump', 'glut', 'receptor', 'g_protein', 'lipid'],
+    proto: ['na_channel', 'k_channel', 'aquaporin', 'pump', 'glut', 'receptor', 'g_protein', 'lipid', 'cholesterol', 'sugars'],
     live: { ions: 1, pump: 1, leak: 1 },
     views: {
       home: [0.3, -1, 0.42],
@@ -1304,6 +972,8 @@ export const MODELS = {
         },
         lipid = model.parts.get('lipid').mesh,
         li = [],
+        ch = [],
+        su = [],
         M = new THREE.Matrix4(),
         Q = new THREE.Quaternion(),
         E = new THREE.Euler(),
@@ -1315,18 +985,27 @@ export const MODELS = {
         for (let j = 0; j < 17; j++) {
           const x = (i - 16.5) * 0.0056 + (j % 2 ? 0.0028 : 0),
             y = (j - 6.5) * 0.005;
-          if (Object.values(pos).some(([a, b, r]) => Math.hypot(x - a, y - b) < r)) continue;
-          li.push([x, y, 1], [x, y, -1]);
+          // room for the proteins, and nothing in front of those at the cut edge
+          if (Object.values(pos).some(([a, b, r]) => Math.hypot(x - a, y - b) < r || (b < 0 && y < b && Math.abs(x - a) < r * 0.8))) continue;
+          for (const sg of [1, -1]) ((i * 7 + j * 5 + (sg > 0 ? 0 : 4)) % 11 === 3 ? ch : li).push([x, y, sg]);
+          if ((i * 5 + j * 11) % 23 === 6) su.push([x, y, 1]);
         }
-      const L = new THREE.InstancedMesh(lg, lipid.material, li.length);
-      L.frustumCulled = false;
-      li.forEach(([x, y, sg], i) => {
-        const a = (((i * 137.5) % 360) * Math.PI) / 180;
-        E.set(sg > 0 ? 0 : Math.PI, a, 0);
-        M.compose(V(x, y, H(x, y)), Q.setFromEuler(E), one);
-        L.setMatrixAt(i, M);
-      });
-      g.add(L);
+      const lay = (geo, mat, at) => {
+          const I = new THREE.InstancedMesh(geo, mat, at.length);
+          I.frustumCulled = false;
+          at.forEach(([x, y, sg], i) => {
+            const a = (((i * 137.5) % 360) * Math.PI) / 180;
+            E.set(sg > 0 ? 0 : Math.PI, a, 0);
+            M.compose(V(x, y, H(x, y)), Q.setFromEuler(E), one);
+            I.setMatrixAt(i, M);
+          });
+          g.add(I);
+          return I;
+        },
+        mesh = n => model.parts.get(n).mesh,
+        L = lay(lg, lipid.material, li),
+        CH = lay(mesh('cholesterol').geometry, mesh('cholesterol').material, ch),
+        SU = lay(mesh('sugars').geometry, mesh('sugars').material, su);
       const PR = {};
       for (const [k, [x, y]] of Object.entries(pos)) {
         const src = model.parts.get(k === 'na2' ? 'na_channel' : k).mesh,
@@ -1374,6 +1053,8 @@ export const MODELS = {
           ...Object.entries(PR).map(([k, mesh]) => ({ name: k === 'na2' ? 'na_channel' : k, mesh })),
           { name: 'g_protein', mesh: gp },
           { name: 'lipid', mesh: L },
+          { name: 'cholesterol', mesh: CH },
+          { name: 'sugars', mesh: SU },
         ],
         at: n => (n === 'g_protein' ? gp.position.clone().add(V(0, 0, -0.007)) : null),
         state(l) {
@@ -1429,26 +1110,25 @@ export const MODELS = {
   },
   cell: {
     title: 'A human cell',
-    kb: 552,
+    tissue: n => (/membrane|cytoplasm/.test(n) ? 'flesh' : 'film'),
+    kb: 1686,
     size: 0.122,
-    center: [-0.002, 0, 0],
+    center: [-0.002, -0.004, 0.003],
     near: 1.4,
     look: { bump: 0.6, grain: 0.6 },
-    views: { home: [0.02, -0.9, 0.62] },
+    looks: { membrane: { coat: 0.25, rough: 0.5 }, cytoplasm: { coat: 0.12, rough: 0.62 } },
+    views: { home: [0.2, -0.95, 0.42] },
     live: { secrete: 1 },
     build({ THREE, V, Flow }) {
-      const O = [0, 0.006, -0.008],
-        n = [-0.0976, -0.7809, 0.6052],
-        at = (u, w, h) => {
-          const U = [0.9952, -0.0766, 0.059].map((v, i) => v),
-            W = [-0.0003 + 0, 0.6109, 0.7934].map((v, i) => v * -1 * -1),
-            q = [0, 1, 2].map(i => O[i] + U[i] * u + W[i] * w + n[i] * h);
-          return V(...q);
-        };
-      const f = new Flow(
-        [[at(0.012, 0.004, 0.01), at(-0.006, -0.026, 0.011), at(-0.024, -0.034, 0.01), at(-0.036, -0.044, 0.009), at(-0.044, -0.052, 0.01)]],
-        { n: 16, geo: new THREE.SphereGeometry(0.0013, 9, 7), color: 0xffcf6a, emissive: 0.4, speed: 1.4, spread: 0.0022, tumble: false },
-      );
+      const f = new Flow([vs(V, MICRO.cell.secrete)], {
+        n: 22,
+        geo: new THREE.SphereGeometry(0.00115, 12, 9),
+        color: 0xffcf6a,
+        emissive: 0.3,
+        speed: 1.4,
+        spread: 0.0018,
+        tumble: false,
+      });
       return {
         group: f.mesh,
         state(l) {
@@ -1462,13 +1142,17 @@ export const MODELS = {
   },
   vessel: {
     title: 'Inside an artery',
-    kb: 413,
+    tissue: n =>
+      ({ media: 'muscle', adventitia: 'muscle', elastic: 'muscle', intima: 'cobble', cells: 'flesh', vasa_vasorum: 'vessel', nerve_net: 'nerve' })[
+        n
+      ] || 'flesh',
+    kb: 640,
     size: 0.2,
     center: [0.01, 0, 0],
     fh: 0.52,
     wide: 1,
     near: 1.1,
-    proto: ['rbc', 'wbc', 'platelet', 'cells'],
+    proto: ['rbc', 'wbc', 'platelet'],
     live: { flow: 1 },
     views: {
       home: [0.62, -1, 0.34],
@@ -1580,12 +1264,13 @@ export const MODELS = {
   },
   gut: {
     title: 'The digestive tract',
-    kb: 485,
-    size: 0.56,
-    center: [0.012, -0.02, 0.275],
-    fw: 0.52,
-    grain: 2.4,
+    rides: { arteries: ['jejunum', 'colon'], veins: ['jejunum', 'colon'] },
+    kb: 1425,
+    size: 0.6,
+    center: [0.005, -0.02, 0.27],
+    fw: 0.5,
     near: 1.5,
+    life: true,
     live: {},
     ghostTint: 0xffb9a4,
     views: {
@@ -1597,25 +1282,7 @@ export const MODELS = {
     },
     build({ THREE, V, Flow }) {
       const g = new THREE.Group(),
-        path = new THREE.CatmullRomCurve3(
-          vs(V, [
-            [-0.001, -0.014, 0.64],
-            [0.001, 0.012, 0.585],
-            [0.004, 0.022, 0.53],
-            [0.01, 0.02, 0.47],
-            [0.018, 0.006, 0.425],
-            [0.03, -0.01, 0.405],
-            [0.06, -0.016, 0.396],
-            [0.066, -0.036, 0.368],
-            [0.046, -0.062, 0.338],
-            [0.01, -0.07, 0.342],
-            [-0.02, -0.044, 0.353],
-            [-0.037, -0.023, 0.323],
-            [-0.008, -0.031, 0.289],
-            [0.033, -0.037, 0.326],
-            [0.058, -0.024, 0.351],
-          ]),
-        ),
+        path = new THREE.CatmullRomCurve3(vs(V, GUT.bite)),
         s = spark(THREE, 0xffd98a, 0.013),
         b = new THREE.Mesh(
           new THREE.SphereGeometry(0.0068, 18, 14),
@@ -1625,19 +1292,15 @@ export const MODELS = {
       b.material.depthTest = false;
       b.renderOrder = 8;
       g.add(b, s);
-      const bile = new Flow(
-        [
-          vs(V, [
-            [-0.058, -0.086, 0.326],
-            [-0.044, -0.044, 0.348],
-            [-0.034, -0.024, 0.358],
-            [-0.026, -0.02, 0.35],
-            [-0.028, -0.022, 0.334],
-            [-0.036, -0.022, 0.311],
-          ]),
-        ],
-        { n: 22, geo: new THREE.SphereGeometry(0.0022, 8, 6), color: 0x9ccf3a, emissive: 0.7, speed: 3, spread: 0.0014, tumble: false },
-      );
+      const bile = new Flow([vs(V, GUT.bile)], {
+        n: 22,
+        geo: new THREE.SphereGeometry(0.0022, 8, 6),
+        color: 0x9ccf3a,
+        emissive: 0.7,
+        speed: 3,
+        spread: 0.0014,
+        tumble: false,
+      });
       bile.mesh.material.depthTest = false;
       bile.mesh.renderOrder = 8;
       g.add(bile.mesh);
@@ -1664,9 +1327,11 @@ export const MODELS = {
   },
   villus: {
     title: 'Villi of the small intestine',
-    kb: 320,
-    size: 0.138,
-    center: [0, 0.012, 0.024],
+    tissue: n => (n === 'villi' ? 'cobble' : /capillary/.test(n) ? 'vessel' : /base|muscle|villus_cut/.test(n) ? 'flesh' : 'film'),
+    looks: { villi: { coat: 0.35, rough: 0.46 }, villus_cut: { coat: 0.3 }, base: { coat: 0.15 }, muscle_layers: { coat: 0.2 } },
+    kb: 937,
+    size: 0.142,
+    center: [0, 0.012, 0.0165],
     near: 1.3,
     live: { absorb: 1 },
     views: { home: [0.1, -1, 0.3], cut: { dir: [0.05, -1, 0.14], at: [0, 0, 0.034], dist: 1.9 } },
@@ -1717,7 +1382,9 @@ export const MODELS = {
   },
   eye: {
     title: 'The eye, opened',
-    kb: 191,
+    life: true,
+    tissue: n => ({ retina: 'film', choroid: 'film', eye_muscles: 'muscle', iris: 'film', lens: 'film', macula: 'film', sclera: 'eye' })[n],
+    kb: 917,
     size: 0.046,
     center: [0.0375, -0.077, 0.8085],
     fh: 0.82,
@@ -1725,7 +1392,6 @@ export const MODELS = {
     glass: ['cornea', 'vitreous'],
     start: { hide: ['vitreous'] },
     live: { light: 1 },
-    look: { grain: 0.5, bump: 0.5 },
     views: { home: [0.72, -0.62, 1.0], front: [0.3, -1, 0.35], back: [0.6, 0.6, 0.9], top: [0.02, -0.1, 1] },
     build({ THREE, V, model }) {
       const g = new THREE.Group(),
@@ -1798,16 +1464,24 @@ export const MODELS = {
   },
   ear: {
     title: 'The ear',
-    kb: 212,
-    size: 0.202,
-    center: [0.008, 0.002, -0.004],
-    fh: 0.7,
+    kb: 1349,
+    size: 0.25,
+    center: [-0.03, 0.002, -0.002],
+    fh: 0.72,
+    tissue: n => ({ pinna: 'skin', temporal_bone: 'bone', ear_canal: 'flesh', ear_muscles: 'film' })[n] || 'film',
+    looks: {
+      pinna: { coat: 0.05, rough: 0.62 },
+      temporal_bone: { coat: 0.04 },
+      ear_canal: { coat: 0.3 },
+      cochlea: { coat: 0.45 },
+      vestibule: { coat: 0.45 },
+      eustachian_tube: { coat: 0.4 },
+    },
     wide: 1,
     near: 1.1,
     live: { sound: 1 },
-    spots: { hair_cells: [0.058, -0.018, -0.014] },
     views: {
-      home: [0.14, -1, 0.26],
+      home: [-0.42, -1, 0.26],
       middle: { dir: [0.05, -1, 0.2], at: [-0.006, 0, 0.004], dist: 1.5 },
       inner: { dir: [0.1, -1, 0.12], at: [0.052, 0, -0.004], dist: 1.6 },
       canals: { dir: [0.3, -1, 0.4], at: [0.034, -0.004, 0.018], dist: 1.4 },
@@ -1815,13 +1489,7 @@ export const MODELS = {
     build({ THREE, V, model }) {
       const g = new THREE.Group(),
         P = n => model.parts.get(n).mesh,
-        T = Array.from({ length: 80 }, (_, i) => {
-          const t = i / 79,
-            a = t * 2.65 * 2 * Math.PI,
-            r = 0.0195 * (1 - t * 0.8);
-          return V(0.058 - Math.cos(a) * r, -0.004 - 0.015 * t, -0.014 + Math.sin(a) * r);
-        }),
-        cv = new THREE.CatmullRomCurve3(T),
+        cv = new THREE.CatmullRomCurve3(vs(V, MICRO.ear.spiral)),
         gl = spark(THREE, 0xffd257, 0.006),
         w = [0, 1, 2, 3].map(i => {
           const m = new THREE.Mesh(
@@ -1867,8 +1535,9 @@ export const MODELS = {
   },
   repro: {
     title: 'Uterus, tubes and ovaries',
-    kb: 182,
-    size: 0.14,
+    tissue: n => (/uterus|cervix/.test(n) ? 'womb' : n === 'endometrium' ? 'gland' : n === 'arteries' ? 'vessel' : 'film'),
+    kb: 693,
+    size: 0.152,
     center: [-0.012, 0.052, 0.04],
     fh: 0.62,
     wide: 1,
@@ -1925,12 +1594,14 @@ export const MODELS = {
   },
   ovum: {
     title: 'Egg and sperm',
-    kb: 331,
+    tissue: () => 'film',
+    looks: { corona: { coat: 0.5, rough: 0.4 } },
+    kb: 765,
     size: 0.112,
     center: [0, -0.004, 0],
     near: 1.5,
     glass: ['zona'],
-    proto: ['sperm'],
+    proto: ['sperm', 'blastomere'],
     live: { swim: 1 },
     start: { hide: ['nucleus'] },
     views: { home: [0.1, -1, 0.12] },
@@ -1950,11 +1621,8 @@ export const MODELS = {
         });
       m.frustumCulled = false;
       g.add(m);
-      const cells = new THREE.InstancedMesh(
-        new THREE.SphereGeometry(1, 28, 20),
-        new THREE.MeshPhysicalMaterial({ color: 0xf0a878, roughness: 0.4, clearcoat: 0.7, transparent: true, opacity: 0.94 }),
-        32,
-      );
+      const one = model.parts.get('blastomere').mesh, // one cell of the early embryo, 1 cm in the model's own space
+        cells = new THREE.InstancedMesh(one.geometry, one.material, 32);
       cells.visible = false;
       g.add(cells);
       let st = {};
@@ -1970,7 +1638,7 @@ export const MODELS = {
               n === 2
                 ? new THREE.Vector3(i ? 0.0125 : -0.0125, 0, 0)
                 : new THREE.Vector3(q * Math.cos(a), z, q * Math.sin(a)).multiplyScalar(R - r * 0.92);
-          M.makeScale(r, r, r).setPosition(p);
+          M.makeScale(r / 0.01, r / 0.01, r / 0.01).setPosition(p);
           cells.setMatrixAt(i, M);
         }
         cells.instanceMatrix.needsUpdate = true;
@@ -2009,10 +1677,14 @@ export const MODELS = {
   },
   skinblock: {
     title: 'A block of skin',
-    kb: 463,
-    size: 0.126,
-    center: [0, 0, 0.014],
+    tissue: n =>
+      ({ arterioles: 'vessel', venules: 'vessel', hair: 'film', sweat_gland: 'film', nerve_endings: 'film', hair_muscle: 'film' })[n] || 'flesh',
+    looks: { epidermis: { coat: 0.12, rough: 0.6 }, dermis: { coat: 0.2, rough: 0.5 }, fat: { coat: 0.45, rough: 0.42 } },
+    kb: 1230,
+    size: 0.132,
+    center: [0, 0, 0.009],
     near: 1.3,
+    spots: { meissner: [0.0158, -0.0362, 0.0205], pacini: [0.031, -0.036, -0.0238], free_end: [0.0205, -0.0352, 0.0205] },
     live: { heat: 0 },
     views: { home: [0.52, -1, 0.52], front: { dir: [0.05, -1, 0.15], at: [0, -0.03, 0.006], dist: 2.6 } },
     build({ THREE, V }) {
@@ -2026,9 +1698,9 @@ export const MODELS = {
         M = new THREE.Matrix4(),
         it = Array.from({ length: N }, (_, i) => ({
           g: [
-            [0.026, -0.031],
-            [-0.002, -0.03],
-            [-0.036, -0.029],
+            [0.0275, -0.0355],
+            [0.005, -0.0355],
+            [-0.0375, -0.0355],
           ][i % 3],
           t: (i * 0.618) % 1,
           a: i * 2.4,
@@ -2056,7 +1728,7 @@ export const MODELS = {
               r = up ? 0 : (u - 0.5) * 0.016,
               s = heat > 0.1 ? heat * (up ? 0.7 : 1.3 * (1 - (u - 0.5) * 1.7)) : 0;
             M.makeScale(Math.max(0.001, s), Math.max(0.001, s * (up ? 1 : 0.55)), Math.max(0.001, s)).setPosition(
-              V(p.g[0] + Math.cos(p.a) * r, p.g[1] - 0.0035 * (up ? 1 : 0) + Math.sin(p.a) * r * 0.4 + (up ? 0 : 0.003), z),
+              V(p.g[0] + Math.cos(p.a) * r, p.g[1] + Math.sin(p.a) * r * 0.4 + (up ? 0 : 0.0045), z),
             );
             m.setMatrixAt(i, M);
           });
@@ -2075,63 +1747,44 @@ export const MODELS = {
   },
   pituitary: {
     title: 'Hypothalamus and pituitary',
-    kb: 181,
-    size: 0.106,
-    center: [0, 0, 0.008],
+    tissue: n => (/portal|arteries|veins/.test(n) ? 'vessel' : n === 'sella' ? 'bone' : /hypothalamus|chiasm/.test(n) ? 'flesh' : 'film'),
+    looks: { hypothalamus: { coat: 0.3 }, optic_chiasm: { coat: 0.25 }, posterior_pituitary: { coat: 0.4 } },
+    kb: 854,
+    size: 0.112,
+    center: [0, 0.004, 0.002],
     fw: 0.86,
     near: 1.4,
-    start: { hide: [] },
     live: { orders: 1 },
     ghostTint: 0xffd3bd,
     views: { home: [0.12, -1, 0.1] },
     build({ THREE, V, Flow }) {
       const g = new THREE.Group(),
-        P = [],
-        R = [];
-      for (let i = 0; i < 9; i++) {
-        const a = -2.6 + i * 0.55;
-        P.push(
-          vs(V, [
-            [Math.cos(a) * 0.0098, Math.sin(a) * 0.0098, 0.014],
-            [Math.cos(a) * 0.0062, Math.sin(a) * 0.0062, 0.004],
-            [-0.004 + Math.cos(a) * 0.0066, Math.sin(a) * 0.007, -0.008],
-            [-0.012 + Math.cos(a) * 0.016, Math.sin(a) * 0.016, -0.018],
-            [-0.012 + Math.cos(a) * 0.014, Math.sin(a) * 0.014, -0.03],
-          ]),
+        W = MICRO.pituitary;
+      const a = new Flow(
+          W.front.map(q => vs(V, q)),
+          {
+            n: 60,
+            geo: new THREE.SphereGeometry(0.0008, 10, 8),
+            color: 0xffb03a,
+            emissive: 0.6,
+            speed: 2.2,
+            spread: 0.0006,
+            tumble: false,
+          },
+        ),
+        b = new Flow(
+          W.back.map(q => vs(V, q)),
+          {
+            n: 40,
+            geo: new THREE.SphereGeometry(0.0007, 10, 8),
+            color: 0x7fd0ff,
+            emissive: 0.6,
+            speed: 1.6,
+            spread: 0.0004,
+            tumble: false,
+            seed: 4,
+          },
         );
-      }
-      for (let i = 0; i < 7; i++) {
-        const x = 0.01 + i * 0.0026,
-          y = -0.01 + i * 0.003;
-        R.push(
-          vs(V, [
-            [x, y, 0.034],
-            [0.004 + i * 0.0006, y * 0.35, 0.016],
-            [0.003, y * 0.2, 0],
-            [0.01, y * 0.4, -0.014],
-            [0.018 + i * 0.001, y * 1.2 - 0.006, -0.03],
-          ]),
-        );
-      }
-      const a = new Flow(P, {
-          n: 60,
-          geo: new THREE.SphereGeometry(0.00105, 8, 6),
-          color: 0xffb03a,
-          emissive: 0.8,
-          speed: 2.2,
-          spread: 0.0006,
-          tumble: false,
-        }),
-        b = new Flow(R, {
-          n: 40,
-          geo: new THREE.SphereGeometry(0.00095, 8, 6),
-          color: 0x7fd0ff,
-          emissive: 0.8,
-          speed: 1.6,
-          spread: 0.0004,
-          tumble: false,
-          seed: 4,
-        });
       g.add(a.mesh, b.mesh);
       let st = {};
       b.mesh.renderOrder = 8;

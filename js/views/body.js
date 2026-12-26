@@ -1,7 +1,8 @@
-// Home: a living body in theatre. Tap an organ, change what the body is doing, and watch it answer.
-import { h, icon, chip, btn, plate } from '../ui.js';
+// Home: a living body in theatre. Tap any part, take the body apart, change what it is doing, and watch it answer.
+import { h, icon, chip, btn, plate, toast } from '../ui.js';
 import { stage } from '../stage.js';
 import { partInfo } from '../models.js';
+import { LAYERS, PACKS, packOf, layerOf, alone, finder, bring, atlas } from '../explorer.js';
 import { MODULES, mod, loadModule } from '../content.js';
 import { S, done, due } from '../store.js';
 import { Body, ecg } from '../physio.js';
@@ -30,6 +31,8 @@ const HOME = {
   pancreas: 'hormones',
   thyroid: 'hormones',
   adrenals: 'hormones',
+  pituitary: 'hormones',
+  thymus: 'blood',
   spleen: 'blood',
   pelvis: 'life',
   muscles: 'muscle',
@@ -40,7 +43,7 @@ const ACT = {
   Run: [
     { met: 9 },
     'Muscles burn nine times more fuel. The heart pumps harder and faster, vessels in muscle open wide, and breathing deepens to clear carbon dioxide.',
-    { show: ['muscles'], focus: ['heart', 'muscles'] },
+    { focus: ['heart', 'muscles'] },
   ],
   Fright: [
     { fright: 0.95 },
@@ -68,22 +71,17 @@ const ACT = {
     { focus: ['skin'], ghostSkin: 1 },
   ],
 };
-const LAYER = {
-  Organs: { ghost: ['skin'], hide: ['muscles', 'nerves'] },
-  Blood: { only: ['heart', 'arteries', 'veins', 'kidney_l', 'kidney_r'], ghost: ['skin', 'lung_l', 'lung_r', 'brain', 'liver'], live: { flow: 1 } },
-  Nerves: { only: ['brain', 'spinal_cord', 'nerves', 'eyes'], ghost: ['skin'], live: { nerve: 1 } },
-  Glands: {
-    only: ['thyroid', 'adrenals', 'pancreas', 'heart'],
-    ghost: ['skin', 'brain', 'kidney_l', 'kidney_r', 'stomach'],
-    focus: ['thyroid', 'adrenals', 'pancreas'],
-  },
-};
+/* a thin connection gets the small body first; the other layers then load when they are asked for */
+const thin = () => S.set.saver || navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType || '');
 export async function view() {
   const b = new Body();
   for (let i = 0; i < 300; i++) b.step(0.1);
   let act = 'Rest',
-    layer = 'Organs',
+    layer = thin() ? 'Organs' : 'Everything',
     info = null,
+    chosen = null, // the piece on the card: { part, i, label }
+    solo = false,
+    gone = [], // what has been taken away, in order
     t = 0,
     raf = 0,
     last = 0,
@@ -100,16 +98,13 @@ export async function view() {
     num = (k, l, c = '') => h('div' + c, (N[k] = h('b', '–')), h('span', l)),
     why = h('p.why', { 'aria-live': 'polite' }, ACT.Rest[1]),
     acts = h('div.scroll', { role: 'group', 'aria-label': 'What should the body do?' }),
-    lays = h('div.layers', { role: 'group', 'aria-label': 'What to show' });
+    lays = h('div.layers', { role: 'group', 'aria-label': 'What to show' }),
+    hello = h('p', S.name ? `Good to see you, ${S.name}.` : 'Drag to turn. Then make this body run, sleep or bleed.');
   const th = h(
     'section.stage.theatre',
     { 'aria-label': 'Interactive 3D body' },
     still,
-    h(
-      'div.hello',
-      h('h1', 'Tap an organ to step inside'),
-      h('p', S.name ? `Good to see you, ${S.name}.` : 'Drag to turn. Then make this body run, sleep or bleed.'),
-    ),
+    h('div.hello', h('h1', 'Tap any part of the body'), hello),
     lays,
     h(
       'div.vit',
@@ -123,80 +118,176 @@ export async function view() {
     ),
     load,
   );
+  /* on a phone the head must clear the row of buttons, however short the screen */
+  const low = () => (wide() ? -0.012 : 114 / (th.clientHeight || 700) - 0.0915);
   const paintBtns = () => {
     acts.replaceChildren(...Object.keys(ACT).map(k => chip(k, k === act, () => doAct(k))));
     lays.replaceChildren(
-      ...Object.keys(LAYER).map(k =>
-        chip(k, k === layer, () => {
-          layer = k;
-          paintBtns();
-          apply();
-        }),
+      h(
+        'button.chip.find',
+        { type: 'button', onclick: () => finder(e => choose(e, true)).catch(() => toast('The list did not load. Try again.')) },
+        icon('look', 18),
+        'Find',
       ),
+      ...Object.keys(LAYERS).map(k => chip(k, k === layer, () => pickLayer(k))),
     );
+    if (gone.length) lays.firstChild.after(h('button.chip.back', { type: 'button', onclick: putBack }, icon('reset', 18), `Put back ${gone.length}`));
+    const on = lays.querySelector('[aria-pressed=true]');
+    if (on && lays.scrollWidth > lays.clientWidth) lays.scrollLeft = on.offsetLeft - lays.clientWidth / 2 + on.offsetWidth / 2;
+  };
+  const pickLayer = k => {
+    layer = k;
+    closeInfo();
+    paintBtns();
+    apply();
+    lays.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
+    need(PACKS[k]);
+  };
+  /* the bigger layers come in files of their own; the bar at the top shows them arriving */
+  const need = async (packs, quiet) => {
+    const todo = (packs || []).filter(k => !stage.model?.packs.get(k)?.ready);
+    if (!todo.length || stage.model?.name !== 'body') return;
+    if (!quiet) th.append(load);
+    try {
+      await bring(todo, p => (load.firstChild.style.width = p * 100 + '%'));
+    } catch {
+      if (!quiet) toast('Part of the body did not load. Tap the layer to try again.', 'bad');
+    }
+    if (!quiet) load.remove();
   };
   const doAct = k => {
     act = k;
-    const keep = b.t;
     b.reset();
     for (let i = 0; i < 200; i++) b.step(0.1);
     Object.assign(b, ACT[k][0]);
     lost = 0;
     why.textContent = ACT[k][1];
-    paintBtns();
+    if (act === 'Heat' && layer === 'Everything') layer = 'Skin';
     closeInfo();
+    paintBtns();
     apply();
   };
+  /* the state of the picture: the layer, what the body is doing, and what was taken away */
+  const scene = () => {
+    const L = LAYERS[layer],
+      off = {},
+      hide = [...(L.hide || [])];
+    for (const g of gone)
+      if (g.i === -1) hide.push(g.part);
+      else (off[g.part] ||= []).push(...[].concat(g.i));
+    return { ...L, hide, off, live: { beat: b.hr, breathe: b.rr, ...(L.live || {}) } };
+  };
   const apply = () => {
-    const L = LAYER[layer],
-      A = ACT[act][2],
-      st = { ...L, live: { beat: b.hr, breathe: b.rr, ...(L.live || {}) } };
-    if (act !== 'Rest' && layer === 'Organs') {
+    if (stage.model?.name !== 'body') return;
+    const A = ACT[act][2],
+      st = scene();
+    if (act !== 'Rest' && (layer === 'Organs' || layer === 'Everything')) {
       st.focus = A.focus.filter(f => f !== 'skin');
       st.dim = false;
-      if (A.show) st.hide = L.hide.filter(x => !A.show.includes(x));
       if (act === 'Bleeding' || act === 'Run') st.live.flow = 1;
     }
-    if (!st.focus?.length || act !== 'Rest') st.view = 'home';
-    else if (layer === 'Glands') st.view = 'home';
-    const f = st.focus;
-    stage.model?.name === 'body' && stage.set({ ...st, focus: f, view: null });
-    if (stage.model?.name === 'body') stage.look('home', []);
+    stage.set({ ...st, still: true });
+    stage.glide(0, low());
+    stage.look('home', [], wide() ? 1 : 1.06);
   };
   const closeInfo = () => {
     info?.remove();
-    info = null;
+    info = chosen = null;
+    solo = false;
+    th.classList.remove('told');
   };
-  const pick = n => {
-    closeInfo();
+  const pick = (n, p) => {
     if (!n) {
-      apply();
+      if (info) {
+        closeInfo();
+        apply();
+      }
       return;
     }
-    const p = partInfo(n, 'body'),
-      m = mod(HOME[n]);
-    if (!p) return;
-    stage.set({ ...LAYER[layer], focus: [n], live: { beat: b.hr, breathe: b.rr, ...(LAYER[layer].live || {}) }, labels: [n] });
+    choose({ part: p?.part || n, i: p?.i ?? -1, label: p?.i >= 0 ? p.label : null });
+  };
+  /* names one piece, lights it up and says what it does. searched: go to it, whatever is in the way */
+  async function choose(e, searched) {
+    if (stage.model?.name !== 'body') return;
+    chosen = e;
+    const base = e.part.replace(/__\w+$/, ''),
+      own = partInfo(base, 'body');
+    if (searched) {
+      gone = gone.filter(g => g.part !== e.part);
+      const buried =
+        e.part === 'muscles_deep' || /__|heart|brain|adrenals|pancreas|kidney|ureters|spleen|pituitary|oesophagus|gallbladder|bile/.test(e.part);
+      layer = layerOf(e.part);
+      solo = buried;
+      paintBtns();
+    }
+    const file = packOf(e.part);
+    if (file) await need([file, ...(solo ? ['bones'] : [])]);
+    let d = own ? { title: own[0], text: own[1], module: HOME[base] } : { title: e.label || base, text: '' };
+    if (e.label && e.i !== -1)
+      try {
+        const A = await atlas(),
+          x = A.describe(e.part, e.label);
+        d = { ...x, module: HOME[base] || x.module };
+      } catch {
+        d = { ...d, title: e.label };
+      }
+    if (chosen !== e) return;
+    show(d);
+    light(searched);
+  }
+  const light = close => {
+    const e = chosen,
+      st = solo ? { ...alone(e.part), live: { beat: b.hr, breathe: b.rr } } : scene(),
+      one = e.i !== -1,
+      spot = one && stage.piece(e.part, e.i),
+      name = (e.label || '').replace(/^(.*) (head|part|belly) of /, '');
+    stage.set({
+      ...st,
+      ...(one ? { piece: { part: e.part, i: e.i }, focus: solo ? [] : [e.part], dim: false } : { focus: [e.part.replace(/__\w+$/, '')] }),
+      near: close || solo ? 0.42 : 0.95,
+      labels: one ? (spot && name.length < 30 ? [[e.part, name[0].toUpperCase() + name.slice(1), spot.at]] : []) : [e.part],
+    });
+    stage.glide(wide() ? -0.1 : 0, wide() ? 0 : -0.13);
+  };
+  const show = d => {
+    info?.remove();
+    const m = mod(d.module),
+      e = chosen;
     info = h(
       'div.info',
       { role: 'status' },
-      h('h3', p[0]),
-      h('p', p[1]),
+      h('h3', d.title),
+      d.text && h('p', d.text),
+      d.nerve && h('p.nv', h('b', 'Nerve: '), d.nerve),
+      h('button.icon', { type: 'button', 'aria-label': 'Close', onclick: () => (closeInfo(), apply()) }, icon('close')),
       h(
-        'button.icon',
-        {
-          type: 'button',
-          'aria-label': 'Close',
-          onclick: () => {
+        'div.row.tight',
+        m && h('a.btn.red', { href: '#m-' + m.id }, m.title),
+        btn(solo ? 'Show the rest' : 'By itself', () => {
+          solo = !solo;
+          show(d);
+          if (solo) need(alone(e.part).show ? ['bones'] : []).then(() => chosen === e && light(true));
+          else light();
+        }),
+        !solo &&
+          btn('Take away', () => {
+            gone.push({ part: e.part, i: e.i });
             closeInfo();
-            apply();
-          },
-        },
-        icon('close'),
+            paintBtns();
+            stage.set({ ...scene(), still: true });
+            stage.glide(0, low());
+          }),
       ),
-      m && h('div.row', h('a.btn.red', { href: '#m-' + m.id }, 'Enter: ' + m.title)),
     );
+    th.classList.add('told', 'away');
     th.append(info);
+  };
+  const putBack = () => {
+    gone.pop();
+    closeInfo();
+    paintBtns();
+    stage.set({ ...scene(), still: true });
+    lays.querySelector('.back')?.focus();
   };
   const draw = now => {
     raf = requestAnimationFrame(draw);
@@ -351,7 +442,7 @@ export async function view() {
       h(
         'p',
         { style: { 'margin-top': '10px' } },
-        'The large organs are real: built by the Human Reference Atlas from the Visible Human data set, then coloured, opened and lit in Blender for this course. ',
+        'The body is real anatomy: more than 1,600 named pieces from the BodyParts3D atlas. The kidney, the eye and the uterus come from the Human Reference Atlas. They were cleaned, joined, coloured and lit for this course. ',
         h('a', { href: '#about' }, 'Credits and sources'),
       ),
     ),
@@ -365,7 +456,7 @@ export async function view() {
       if (S.set.saver) {
         load.remove();
         const go = btn(
-          'Load the 3D body (0.9 MB)',
+          'Load the 3D body (2.4 MB)',
           () => {
             go.remove();
             start();
@@ -384,16 +475,32 @@ export async function view() {
     },
   };
   async function start() {
-    if (!stage.mount(th, { onPick: pick, tagTop: 150, tagBottom: 230 })) {
+    if (
+      !stage.mount(th, {
+        onPick: pick,
+        onUser: () => th.classList.add('away'),
+        tagTop: wide() ? 70 : 116,
+        tagBottom: 250,
+        tagRight: wide() ? 118 : 0,
+      })
+    ) {
       load.remove();
+      lays.remove();
+      th.querySelector('h1').textContent = 'Look inside a living body';
+      th.querySelector('.hello p').textContent = 'No 3D in this browser, so here is a picture.';
       return;
     }
-    const wide = innerWidth >= 900;
-    stage.pan(0, wide ? -0.012 : 0.012);
+    stage.pan(0, low());
     try {
       const m = await stage.show(
         'body',
-        { ...LAYER.Organs, view: 'home', live: { beat: b.hr, breathe: b.rr }, auto: 0.5, zoom: wide ? 1 : 1.12 },
+        {
+          ...(thin() ? LAYERS.Organs : { ...LAYERS.Everything, show: [] }),
+          view: 'home',
+          live: { beat: b.hr, breathe: b.rr },
+          auto: 0.5,
+          zoom: wide() ? 1 : 1.06,
+        },
         p => {
           load.firstChild.style.width = p * 100 + '%';
         },
@@ -402,12 +509,19 @@ export async function view() {
         still.style.transition = 'opacity .5s';
         still.style.opacity = 0;
         load.remove();
+        stage.set({ ...scene(), still: true });
+        if (!thin()) {
+          await need(PACKS.Everything);
+          atlas().catch(() => {});
+          setTimeout(() => th.isConnected && need(['fine'], true), 1500);
+        }
       }
     } catch {
       load.remove();
     }
   }
 }
+const wide = () => innerWidth >= 900;
 export const card = m => {
   const c = h('a.mod', { href: '#m-' + m.id }, plate(m.plate, ''), h('span.n', ''), h('div.t', h('h3', m.title), h('p', m.sub)));
   const n = Object.keys(S.lessons).filter(k => k.startsWith(m.id + '/') && S.lessons[k].done).length,

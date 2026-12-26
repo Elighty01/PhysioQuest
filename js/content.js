@@ -64,7 +64,11 @@ function step(line, model) {
           const [a, b] = kv.split('=');
           o.tint[a] = b;
         }
-      } else if (k === 'zoom') o.zoom = +rest;
+      } else if (k === 'piece') {
+        const [part, names] = rest.split(':'); // piece muscles:soleus+gastrocnemius
+        o.piece = { part, like: names.split('+').map(w => w.trim().toLowerCase()) };
+      } else if (k === 'side') o.side = rest;
+      else if (k === 'zoom') o.zoom = +rest;
       else if (k === 'nodim') o.dim = false;
       else o[k] = r;
     });

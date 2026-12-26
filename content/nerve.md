@@ -9,7 +9,7 @@
 @ home | labels soma axon myelin terminals | live spark=0.4
 ## A cell built to listen and speak
 A [[neuron]] has a listening end and a speaking end. The **dendrites** and cell body gather messages from thousands of other cells. The **axon** carries the answer away, sometimes for a metre. The **terminals** pass it on.
-@ soma | focus soma | labels hillock soma | live spark=0.4
+@ soma | focus soma inputs spines nucleus nissl golgi mitochondria cytoskeleton | labels hillock inputs nucleus | live spark=0.4
 ## The decision point
 Messages arrive as small voltage changes. Some push the cell towards firing, some hold it back. They add up at the [[axon hillock]], where the axon begins. If the sum reaches threshold, the neuron fires. If not, nothing leaves.
 @ axon | focus myelin | labels node myelin | live spark=0.5
@@ -28,7 +28,7 @@ In the slow way, a hundred people stand side by side and pass a bucket hand to h
 - It lets the impulse run in both directions
 - It adds more sodium channels under the wraps
 : Fewer places need to be recharged, so conduction is faster and the pumps have less work.
-@ end | focus terminals | labels terminals | live spark=0.5
+@ end | focus terminals vesicles mitochondria | labels terminals vesicles | live spark=0.5
 ## The support crew
 Neurons are helped by [[glia]]. **Schwann cells** make myelin in the limbs, **oligodendrocytes** in the brain. **Astrocytes** feed neurons and mop up spilled potassium and transmitter. **Microglia** are the brain’s immune guards.
 * Nerve speeds
@@ -178,9 +178,9 @@ A runner arrives at the river bank. He cannot cross, so he rings a bell. At the 
 @ cleft | focus receptors | live release=1 | labels receptors
 ## Yes or no
 On the far side, the transmitter binds [[receptors]]. **Glutamate** opens channels for sodium and pushes the next cell towards firing. **GABA** opens channels for chloride and holds it back. A single neuron may hear ten thousand such votes, and the hillock counts them.
-@ home | live release=1 | focus terminal
+@ home | live release=1 | focus terminal glia | labels terminal glia
 ## Clearing up
-The signal must end. An enzyme may break the transmitter down, as **acetylcholinesterase** does to acetylcholine. Or pumps pull it back into the terminal, as happens to **serotonin**, **dopamine** and **noradrenaline**.
+The signal must end. An enzyme may break the transmitter down, as **acetylcholinesterase** does to acetylcholine. Or pumps pull it back into the terminal, as happens to **serotonin**, **dopamine** and **noradrenaline**. The arms of an **astrocyte** wrap the synapse and mop up what escapes.
 ? What makes the vesicles fuse and release their transmitter?
 = Calcium entering the terminal
 - Sodium leaving the terminal

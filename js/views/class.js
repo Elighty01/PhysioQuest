@@ -2,8 +2,9 @@
 import { h, put, icon, btn, chip, face, toast, sheet, ask, S as T, shuffle, plate, pickOne } from '../ui.js';
 import { S, save } from '../store.js';
 import { net, openRoom, newCode, cleanCode, onClaude, caps, uid, myName } from '../net.js';
-import { stage } from '../stage.js';
+import { stage, noThree } from '../stage.js';
 import { partName, partInfo } from '../models.js';
+import { LAYERS, PACKS, atlas } from '../explorer.js';
 import { GAMES } from '../games/index.js';
 import { quizPool } from '../content.js';
 import * as snd from '../sound.js';
@@ -182,8 +183,18 @@ const SHOW = [
   ['pituitary', 'Pituitary', {}],
   ['repro', 'Uterus', {}],
   ['ovum', 'Egg and sperm', {}],
-  ['body', 'Whole body', { ghost: ['skin'], hide: ['muscles', 'nerves'] }],
+  ['body', 'Whole body', LAYERS.Everything],
+  ['body-Organs', 'Organs', LAYERS.Organs],
+  ['body-Skeleton', 'Skeleton', LAYERS.Skeleton],
+  ['body-Muscles', 'Muscles of the body', LAYERS.Muscles],
+  ['body-Blood', 'Blood vessels', LAYERS.Blood],
+  ['body-Nerves', 'Nerves', LAYERS.Nerves],
 ];
+const real = m => (String(m).startsWith('body') ? 'body' : m), // the body comes in several layers
+  piece = f => {
+    const [, part, i] = String(f || '').match(/^(\w+)#(\d{1,4})$/) || []; // a named piece: the part, and its number
+    return part ? { part, i: +i } : null;
+  };
 const MOD = {
   'heart-open': 'heart',
   heart: 'heart',
@@ -292,6 +303,7 @@ function live(R) {
     lastCam = '',
     ctlOff = null,
     applied = '',
+    flat = null, // the picture that stands in where the browser has no 3D
     gone = false,
     load;
   const uns = [];
@@ -345,13 +357,18 @@ function live(R) {
       const x = s(),
         m = SHOW.some(q => q[0] === x.model) ? x.model : 'heart-open',
         key = m + '|' + (x.foc || '');
+      if (flat) flat.src = `plates/${{ skinblock: 'skin', body: 'organs' }[real(m)] || m}.webp`;
       if (key === applied || !st.isConnected || stage.host !== st) return;
       const was = applied.split('|')[0];
       applied = key;
       const def = SHOW.find(q => q[0] === m)?.[2] || {};
       try {
-        await stage.show(m, { ...def, view: was === m ? null : 'home', focus: x.foc ? [x.foc] : [], labels: x.foc ? [x.foc] : [] });
-        if (was === m && x.foc && amCtl()) stage.look(null, [x.foc]);
+        const p = piece(x.foc),
+          lit = p ? { piece: p, focus: [], dim: false, near: 0.7 } : { focus: x.foc ? [x.foc] : [], labels: x.foc ? [x.foc] : [] },
+          same = real(was) === real(m);
+        await stage.show(real(m), { ...def, ...lit, view: same ? null : 'home', still: same && !amCtl() });
+        for (const k of PACKS[m.slice(5)] || []) stage.pack(k).catch(() => {});
+        if (same && x.foc && !p && amCtl()) stage.look(null, [x.foc]);
       } catch {}
       load?.remove();
       info();
@@ -359,31 +376,43 @@ function live(R) {
   const infoBox = h('div');
   const info = () => {
     const x = s(),
-      p = x.foc && partInfo(x.foc, x.model);
-    if (same('info', [x.foc, x.model, amCtl()])) return;
+      q = piece(x.foc),
+      label = q && stage.model?.parts.get(q.part)?.names?.[q.i],
+      p = x.foc && !q && partInfo(x.foc, real(x.model));
+    if (same('info', [x.foc, x.model, amCtl(), label])) return;
+    if (label)
+      atlas()
+        .then(a => {
+          if (s().foc !== x.foc) return;
+          const d = a.describe(q.part, label);
+          infoBox.replaceChildren(h('div', h('h3', d.title), h('p', { style: { 'font-size': '16.5px' } }, d.text)));
+        })
+        .catch(() => {});
     infoBox.replaceChildren(
       p
         ? h('div', h('h3', p[0]), h('p', { style: { 'font-size': '16.5px' } }, p[1]))
         : h(
             'p.muted',
             amCtl()
-              ? 'You hold the model. Turn it, and tap a part to light it up for everyone.'
+              ? flat
+                ? 'You choose the model for everyone. Turning it and lighting up parts needs a browser with 3D.'
+                : 'You hold the model. Turn it, and tap a part to light it up for everyone.'
               : 'Watch the model. The person in control can light up parts.',
           ),
     );
   };
-  const onPick = n => {
+  const onPick = (n, q) => {
     if (!n) {
       if (amCtl()) amHost() ? setS({ foc: null }) : R.set({ pf: { m: s().model, f: null, t: Date.now() } });
       return;
     }
     const b = n.replace(/_[lr]$/, ''),
-      nm = partInfo(b, s().model) ? b : n;
+      nm = q?.i >= 0 ? `${q.part}#${q.i}` : partInfo(b, real(s().model)) ? b : n;
     if (amCtl()) {
       if (amHost()) setS({ foc: nm });
       else R.set({ pf: { m: s().model, f: nm, t: Date.now() } });
       snd.tick();
-    } else toast(partName(n, s().model));
+    } else toast(q?.label || partName(n, real(s().model)));
   };
   const camLoop = setInterval(() => {
     if (gone || stage.host !== st || !stage.model) return;
@@ -584,7 +613,7 @@ function live(R) {
     );
   };
   const bank = async () => {
-      const pool = await quizPool([MOD[s().model] || 'heart']),
+      const pool = await quizPool([MOD[real(s().model)] || 'heart']),
         q = pickOne(pool),
         o = shuffle(q.opts);
       setS({
@@ -818,8 +847,14 @@ function live(R) {
   st.append(bar, (load = h('div.load', h('i'))));
   requestAnimationFrame(() => {
     if (gone) return;
-    if (stage.mount(st, { onPick, tagTop: 60 })) applyModel();
-    else st.append(plate('heart-open', '', 'still'));
+    if (!stage.mount(st, { onPick, tagTop: 60 })) {
+      load.remove();
+      st.append((flat = plate('heart-open', '', 'still')));
+      noThree(st);
+      delete memo.info;
+      info();
+    }
+    applyModel();
   });
   uns.push(R.onPeople(upd));
   return {

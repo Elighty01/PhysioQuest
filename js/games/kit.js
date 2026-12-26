@@ -10,7 +10,7 @@ export function arena(root, { fov = 64, far = 260, bg = 0x1c0505 } = {}) {
   stage.ctl.enabled = false;
   stage.canvas.style.touchAction = 'none';
   stage.box.classList.remove('busy');
-  const old = { s: U.uScale.value, k: U.uKey.value.clone() };
+  const old = { k: U.uKey.value.clone() };
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(bg);
   scene.environment = stage.scene.environment;
@@ -70,7 +70,6 @@ export function arena(root, { fov = 64, far = 260, bg = 0x1c0505 } = {}) {
       stage.box.remove();
       stage.ctl.enabled = true;
       stage.canvas.style.touchAction = 'pan-y';
-      U.uScale.value = old.s;
       U.uKey.value.copy(old.k);
       stage.w = 0;
       stage.dpr = Math.min(devicePixelRatio || 1, 2);

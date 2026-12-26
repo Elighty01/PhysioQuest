@@ -63,7 +63,7 @@ A working muscle runs low on oxygen and piles up carbon dioxide, potassium and h
 ## Pressure = flow × resistance
 [[Mean arterial pressure]] is cardiac output × total resistance. That gives the body two handles: how much the heart pumps, and how tight the arterioles are. Every medicine for high blood pressure pulls one of these handles.
 The two numbers a nurse reads are the peak, [[systolic]], and the lowest value, [[diastolic]].
-@ neck | focus arteries brain | only arteries veins brain airways heart spinal_cord | ghost skin | labels arteries
+@ neck | only arteries veins brain airways heart spinal_cord | ghost skin | piece arteries:common carotid artery+arch of aorta
 ## Sensors in the neck
 Stretch sensors, the [[baroreceptors]], sit where the carotid artery divides and in the arch of the aorta. High pressure stretches them, and they fire more. Low pressure, and they go quiet. The medulla in the brainstem listens.
 @ home | only heart arteries veins brain spinal_cord | ghost skin | live flow beat=100
@@ -163,7 +163,7 @@ In kwashiorkor a child eats some calories but far too little protein. The liver 
 
 == crisis | Running, and bleeding | 9 | body
 > Two people have a pulse of 130. One is winning a race. The other is bleeding inside. Their bodies are doing very different things.
-@ home | hide nerves | focus muscles heart | live flow beat=150 breathe=30 | labels heart muscles
+@ torso | hide nerves ribs lung_l | focus muscles heart | side r | live flow beat=150 breathe=30 | labels heart muscles
 ## The race
 Muscle can take twenty times its resting flow. Local chemistry opens its arterioles wide, so total resistance **falls**. The heart must pump four times more to keep up pressure. Meanwhile sympathetic nerves close the taps to gut and kidneys. Skin opens to lose heat.
 @ home | only heart arteries veins | ghost skin | live flow beat=150

@@ -1,7 +1,7 @@
 import { h, icon, plate } from '../ui.js';
 import { LABS } from '../labs/index.js';
 import { S, once } from '../store.js';
-import { stage } from '../stage.js';
+import { stage, noThree } from '../stage.js';
 import { missing } from '../content.js';
 import { partInfo } from '../models.js';
 export async function view(r) {
@@ -99,7 +99,10 @@ export async function view(r) {
               begin();
             })
             .catch(e => console.error(e));
-        } else st?.querySelector('.load')?.remove();
+        } else if (st) {
+          st.querySelector('.load')?.remove();
+          noThree(st);
+        }
       };
       go();
     },
