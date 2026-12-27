@@ -116,7 +116,7 @@ $ lab cycle Scrub through all 28 days
 > You were once a single cell, smaller than the full stop at the end of this sentence.
 @ home | live swim | labels sperm_swarm corona ovum
 ## The race and the lock
-Of hundreds of millions of sperm, only a few hundred reach the egg in the [[uterine tube]]. They push through helper cells and dissolve a path through the [[zona pellucida]]. The first one to fuse changes everything: the egg’s coat hardens within seconds and locks out the rest.
+Of hundreds of millions of sperm, only a few hundred reach the egg in the [[uterine tube]]. They push through helper cells and dissolve a path through the [[zona pellucida]]. The first one to fuse changes everything: the egg’s coat hardens within minutes and locks out the rest.
 @ home | live swim=0 cells=2 | hide sperm_swarm corona nucleus ovum
 ## One, two, four, eight
 Two half sets of chromosomes become one full set. About a day later the [[zygote]] divides, and then again and again. It does not grow. It only splits into smaller cells, while tiny hairs carry it down the tube.
@@ -139,7 +139,7 @@ The embryo releases [[hCG]], which copies LH and keeps the corpus luteum alive. 
 - LH only
 - Oxytocin
 : It is made by the embryo’s outer layer, so it is there only if something has implanted.
-@ body:belly | focus pelvis | nodim | live flow beat=82
+@ repro:home | live endo=1 | focus uterus endometrium | labels uterus endometrium
 ## The placenta: lung, gut and kidney in one
 In the [[placenta]] the blood of mother and baby flow side by side and do not mix. Oxygen, glucose and antibodies pass to the baby. Carbon dioxide and urea pass back. Alcohol, nicotine and many drugs pass too.
 * A pregnancy

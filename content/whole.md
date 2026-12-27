@@ -52,7 +52,7 @@ Over one to two weeks in a hot place you begin to sweat earlier and more, the sw
 5. Evaporation cools the blood in the skin
 : The same loop as in your very first lesson.
 ?tap sweat_gland | Tap the coiled gland that cools you.
-: Each one is a tiny kidney: it filters, then takes salt back.
+: Each one works a little like a kidney tubule: it makes a salty fluid, then takes much of the salt back.
 % recap
 - Heat is carried to the skin by blood and lost mostly by evaporation.
 - Humidity blocks the best way out.
@@ -224,7 +224,7 @@ Ask four questions. What changed first? What did the body do about it? What did 
 - Haemoglobin
 - Uric acid
 : Insulin drives potassium into cells. A sudden low can stop the heart.
-$ game codeblue Your turn: keep the patient alive
+$ game rescue Your turn: five patients are waiting
 % recap
 - Fast pulse and narrow pulse pressure come before low pressure.
 - Deep breathing may be a rescue for acid, not a lack of air.

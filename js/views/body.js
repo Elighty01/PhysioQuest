@@ -421,12 +421,18 @@ export async function view() {
         ),
         h(
           'a.tile',
-          { href: '#g-codeblue' },
+          { href: '#g-rescue' },
           icon('pulse', 34),
-          h('h3', 'Code Blue'),
-          h('p', 'One patient, five organs, one player on each. Keep them alive.'),
+          h('h3', 'Save the Patient'),
+          h('p', 'Five patients, and everyone in the room holds a different clue. Talk, then decide.'),
         ),
-        h('a.tile', { href: '#g-quiz' }, icon('trophy', 34), h('h3', 'Quiz clash'), h('p', 'Fast questions, live leaderboard, any module.')),
+        h(
+          'a.tile',
+          { href: '#ranks' },
+          icon('trophy', 34),
+          h('h3', 'Leaderboard'),
+          h('p', 'Nine games, up to 1,000 points each. See where you stand among your friends.'),
+        ),
         h(
           'a.tile',
           { href: '#lab-self' },

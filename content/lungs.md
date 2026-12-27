@@ -175,7 +175,7 @@ Heat, acid and carbon dioxide push the curve to the **right**, so haemoglobin le
 - the lungs can load only about half of the haemoglobin
 - more oxygen dissolves in plasma and less is bound
 : Lower affinity where oxygen is wanted. Good design.
-@ cell:home | focus cytoplasm | labels membrane
+@ vessel:end | live flow | focus rbc | labels rbc
 ## The way back for carbon dioxide
 Only about a tenth travels dissolved. Another fifth or so sticks to haemoglobin. Most, about 70%, is turned into [[bicarbonate]] inside red cells by a very fast enzyme, **carbonic anhydrase**. In the lungs the reaction runs backwards, and out it goes.
 @ brain:medial | half r | focus medulla pons | labels medulla pons

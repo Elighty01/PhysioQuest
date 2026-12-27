@@ -5,7 +5,7 @@
 - Describe what happens in exercise and in blood loss
 
 == pipes | Pipes that think | 8 | vessel
-> Laid end to end, your blood vessels would stretch for tens of thousands of kilometres. Yet they hold only five litres.
+> Laid end to end, your blood vessels would stretch for many thousands of kilometres. Yet they hold only five litres.
 @ home | live flow | labels adventitia media elastic intima
 ## Three coats
 Every artery has three layers. The [[endothelium]] inside is one cell thick, smooth and chemically busy. The [[media]] is smooth muscle and elastic tissue. The outer coat is tough collagen. Capillaries keep only the first layer, because they exist to let things through.
@@ -113,7 +113,7 @@ $ lab pressure Bleed, stand and treat a simulated patient
 - High blood pressure is silent until it does harm.
 
 == exchange | Where the trading happens | 8 | alveolus
-> No cell in your body is more than a hair’s width from a capillary. Everything the circulation does, it does for those few micrometres.
+> Hardly any cell in your body is more than a hair’s width from a capillary. Everything the circulation does, it does for those few micrometres.
 @ home | live gas | labels capillaries_deoxygenated capillaries_oxygenated
 ## Thin, slow and everywhere
 A [[capillary]] is a tube of single flat cells, just wide enough for one red cell. Oxygen, carbon dioxide and glucose pass by diffusion, because the distance is tiny and the blood lingers for about a second.
@@ -204,7 +204,7 @@ Starved tissues make acid. Acid weakens the heart and relaxes vessels. Pressure 
 - Unconsciousness
 - Slow breathing
 : The heart speeds up long before pressure falls.
-$ game codeblue Keep a patient alive, alone or as a team
+$ game route Find the way round the double circulation
 % recap
 - Exercise: output up, resistance down.
 - Bleeding: output down, resistance up, brain and heart protected.

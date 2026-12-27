@@ -833,9 +833,9 @@ class Stage {
       geo.computeBoundingSphere();
       const part = { name: nm, mode: 'solid', kind: M.kinds?.(nm) || 0, hi: 0, dim: 0, tHi: 0, tDim: 0, names: list };
       if (list) part.pieces = { uSubT: { value: null }, uSubN: { value: 0 } };
-      const solid = M.glass?.includes(nm)
-        ? glassMat()
-        : tissue({ t: tissueOf(M, nm), hd, sub: !!list, uv: !!at._uv, pieces: part.pieces, ...(M.look || {}), ...(M.looks?.[nm] || {}) });
+      const look = { t: tissueOf(M, nm), hd, uv: !!at._uv, ...(M.look || {}), ...(M.looks?.[nm] || {}) },
+        solid = M.glass?.includes(nm) ? glassMat() : tissue({ ...look, sub: !!list, pieces: part.pieces });
+      part.plain = () => tissue(look); // the same tissue for a loose copy
       solid.userData.u.uKind.value = part.kind;
       const mesh = new THREE.Mesh(geo, solid);
       mesh.name = nm;
@@ -914,7 +914,7 @@ class Stage {
     this.box.classList.remove('busy');
     if (first) {
       this.root.clear();
-      this.behaviour?.dispose?.();
+      this.unbuild();
       this.model = m;
       this.root.add(m.group);
       const s = m.M.size || 0.1;
@@ -949,6 +949,28 @@ class Stage {
     }
     this.kick();
     return m;
+  }
+  /* Blood cells, ions and whatever else moves are built anew each time a model comes up. The old ones go, with the memory that is
+     theirs alone: otherwise they would hang in the model for good, and every visit would add another set */
+  unbuild() {
+    const B = this.behaviour,
+      own = new Set();
+    this.behaviour = null;
+    B?.dispose?.();
+    if (!B?.group) return;
+    for (const { mesh } of this.model.parts.values()) {
+      const g = mesh.geometry;
+      for (const x of [g, g.index, ...Object.values(g.attributes)]) own.add(x);
+    }
+    B.group.removeFromParent();
+    B.group.traverse(o => {
+      if (o.isSprite) return o.material.map?.dispose();
+      o.dispose?.(); // the places of many copies of one shape
+      const g = o.geometry;
+      if (!g || own.has(g)) return;
+      for (const k of Object.keys(g.attributes)) if (own.has(g.attributes[k])) g.deleteAttribute(k);
+      g.dispose();
+    });
   }
   again(text, label = 'Try again', net = true) {
     return new Promise(done => {
@@ -1137,6 +1159,63 @@ class Stage {
       memo.set(key, { box, c, r: box.getSize(new THREE.Vector3()).length() / 2, at });
     }
     return memo.get(key);
+  }
+  /* turn the model until a part, or a piece of it, faces the viewer: a hint without lighting anything up */
+  face({ part, like }) {
+    const b = new THREE.Box3(),
+      c = new THREE.Vector3(),
+      list = [...(this.model?.parts.values() || [])].filter(p => p.mode === 'solid' && has([part], p.name));
+    for (const p of list) {
+      if (!like || !p.names) b.union(p.mesh.geometry.boundingBox);
+      else {
+        const i = p.names.findIndex(n => like.some(w => n.toLowerCase().includes(w))),
+          q = i >= 0 && this.piece(p.name, i);
+        if (q) b.union(q.box);
+      }
+    }
+    if (b.isEmpty()) return;
+    b.getCenter(c);
+    const d = c.clone().sub(V(...(this.model.M.center || [0, 0, 0]))),
+      now = this.cam.position.clone().sub(this.ctl.target),
+      flat = new THREE.Vector3(d.x, 0, d.z);
+    if (flat.length() * this.unit < 0.05) flat.set(0, 0, 1);
+    flat.normalize().multiplyScalar(Math.hypot(now.x, now.z) || 1);
+    const to = this.ctl.target.clone().add(new THREE.Vector3(flat.x, now.y, flat.z));
+    this.fly = { a: this.cam.position.clone(), b: to, ta: this.ctl.target.clone(), tb: this.ctl.target.clone(), t: 0, d: 1.2 };
+    this.kick();
+  }
+  /* a loose copy of a part, or of some of its numbered pieces, for the games. userData: its middle and its radius */
+  copy(name, only) {
+    const p = this.model?.parts.get(name);
+    if (!p) return null;
+    const g = p.mesh.geometry,
+      geo = new THREE.BufferGeometry(),
+      full = p.full.array,
+      box = new THREE.Box3(),
+      v = new THREE.Vector3();
+    for (const k of ['position', 'normal', 'color', '_uv']) if (g.attributes[k]) geo.setAttribute(k, g.attributes[k]);
+    let index = full;
+    if (only) {
+      const s = g.attributes._sub.array,
+        keep = new Set(only);
+      index = [];
+      for (let i = 0; i < full.length; i += 3) if (keep.has(s[full[i]])) index.push(full[i], full[i + 1], full[i + 2]);
+      geo.setIndex(index);
+    } else geo.setIndex(p.full);
+    for (let i = 0; i < index.length; i++) box.expandByPoint(v.fromBufferAttribute(g.attributes.position, index[i]));
+    const m = new THREE.Mesh(geo, p.plain());
+    m.frustumCulled = false;
+    m.userData = { box, own: !!only };
+    return m;
+  }
+  /* put a loose copy away: it shares its points with the body, so only what is its own may go */
+  drop(m) {
+    const g = m.geometry;
+    m.removeFromParent();
+    for (const k in g.attributes) g.deleteAttribute(k);
+    if (!m.userData.own) g.setIndex(null);
+    g.dispose();
+    m.material.dispose();
   }
   setLive(l) {
     const m = this.model;
@@ -1488,7 +1567,9 @@ class Stage {
     this.behaviour?.update?.(dt, this.t, this);
     this.onFrame?.(dt, this);
     this.detail();
-    this.r.render(this.scene, this.cam);
+    if (this.paint)
+      this.paint(); // a game may draw in its own way
+    else this.r.render(this.scene, this.cam);
     if (this.waits) {
       const w = this.waits;
       this.waits = null;

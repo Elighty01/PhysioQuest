@@ -3,6 +3,7 @@
 //  peer    the page runs on an ordinary website: browsers connect to each other (PeerJS), no server of ours
 //  local   other tabs on this device (used for testing, or with ?net=local)
 import { S } from './store.js';
+import { me, record, seat, setShared } from './league.js';
 const use = async n => {
   try {
     return window.claude?.use ? await Promise.race([window.claude.use(n), new Promise(r => setTimeout(() => r(null), 9000))]) : null;
@@ -36,7 +37,7 @@ class Room {
   constructor(code, kind) {
     this.code = code;
     this.kind = kind;
-    this.p = { n: myName().slice(0, 24), a: S.av };
+    this.p = { n: myName().slice(0, 24), a: S.av, id: me(), rec: record(), ...seat(code) };
     this.people = new Map();
     this.L = { people: new Set(), end: new Set() };
     this.T = {};
@@ -80,6 +81,7 @@ class Room {
     this.tq = true;
     queueMicrotask(() => {
       this.tq = false;
+      this.succeed();
       const l = this.list();
       this.L.people.forEach(f => {
         try {
@@ -103,6 +105,16 @@ class Room {
   get isHost() {
     return this.host?.id === this.id;
   }
+  /* nobody leads the room any more: the first in line takes over, whatever page is open there, and goes on from the last host’s state */
+  succeed() {
+    if (this.host) this.was = this.host.p.s;
+    else if (!this.over && !this.ht && this.list()[0]?.me)
+      this.ht = setTimeout(() => {
+        this.ht = 0;
+        if (!this.over && !this.host && this.list()[0]?.me) this.set({ host: Date.now(), s: this.heirs() });
+      }, 1500);
+  }
+  heirs = () => ({ foc: null, ...this.was, m: '3d', model: this.was?.model || 'heart-open', ctl: null, v: null });
   done(why) {
     if (this.over) return;
     this.over = true;
@@ -317,6 +329,7 @@ class PeerRoom extends Room {
       c.on('open', () => {
         clearTimeout(t);
         this.at = Date.now();
+        this.news = null;
         c.send({ k: 'p', p: this.p });
         ok();
       });
@@ -326,9 +339,20 @@ class PeerRoom extends Room {
         if (m.k === 'all' && Array.isArray(m.a)) {
           this.people = new Map(m.a.map(([i, p]) => [i, { id: i, me: i === this.id, p: i === this.id ? { ...this.p } : safe(p), at: Date.now() }]));
           this.tell();
+        } else if (m.k === 'd' && Array.isArray(m.a)) {
+          for (const [i, d] of m.a) if (i !== this.id) this.patch(i, safe(d));
+          this.tell();
         } else if (m.k === 'm') this.hear(m.t, m.d, m.i);
       });
     });
+  }
+  /* changes to one person's state; null takes a field away */
+  patch(i, d) {
+    const p = { ...this.people.get(i)?.p };
+    for (const [k, v] of Object.entries(d))
+      if (v === null) delete p[k];
+      else p[k] = v;
+    this.people.set(i, { id: i, me: false, p, at: Date.now() });
   }
   beat() {
     const now = Date.now(),
@@ -341,9 +365,10 @@ class PeerRoom extends Room {
     }
     if (this.hub) {
       for (const [i, t] of this.heard) if (now - t > 30000) this.drop(i);
-      this.cast();
+      if ((this.n = (this.n || 0) + 1) % 4) this.cs.forEach(c => c.open && c.send({ k: 'd', a: [] }));
+      else this.cast(); // everything, now and then, in case something was missed
     } else {
-      if (this.c?.open) this.c.send({ k: 'p', p: this.p });
+      if (this.c?.open) this.c.send({ k: 'd', d: {} });
       if (now - this.at > 22000) this.lost();
     }
   }
@@ -351,8 +376,8 @@ class PeerRoom extends Room {
     // the first in line claims the room’s address, the others find it there
     if (this.over || this.busy) return;
     this.busy = true;
-    const was = this.host?.p.s;
-    this.heir = was && was.m === '3d' ? { ...was, ctl: null } : { m: '3d', model: 'heart-open', foc: null };
+    if (this.host) this.was = this.host.p.s;
+    this.heir = this.heirs();
     const line = Math.max(
       0,
       this.list()
@@ -393,6 +418,13 @@ class PeerRoom extends Room {
       this.people.set(c.peer, { id: c.peer, me: false, p: safe(m.p), at: Date.now() });
       this.cast();
       this.tell();
+    } else if (m?.k === 'd') {
+      if (!this.people.has(c.peer)) return;
+      const d = safe(m.d);
+      if (!Object.keys(d).length) return;
+      this.patch(c.peer, d);
+      this.note(c.peer, d);
+      this.tell();
     } else if (m?.k === 'm') {
       this.hear(m.t, m.d, c.peer);
       this.cs.forEach(o => o.open && o.send({ ...m, i: c.peer }));
@@ -406,13 +438,27 @@ class PeerRoom extends Room {
       this.cs?.forEach(c => c.open && c.send({ k: 'all', a }));
     }, 60);
   }
-  push() {
-    if (this.hub) this.cast();
-    else if (!this.pt)
-      this.pt = setTimeout(() => {
-        this.pt = 0;
-        if (this.c?.open) this.c.send({ k: 'p', p: this.p });
-      }, 60);
+  /* the relay gathers small changes and passes them on together; in a full room a little less often */
+  note(i, d) {
+    this.dd ||= new Map();
+    this.dd.set(i, { ...this.dd.get(i), ...d });
+    this.dt ||= setTimeout(() => this.hurry(), this.people.size > 8 ? 220 : 70);
+  }
+  push(patch) {
+    if (this.hub) return this.note(this.id, patch);
+    this.news = { ...this.news, ...patch };
+    this.pt ||= setTimeout(() => this.hurry(), 60);
+  }
+  /* send what is waiting, now */
+  hurry() {
+    clearTimeout(this.dt);
+    clearTimeout(this.pt);
+    this.dt = this.pt = 0;
+    const a = this.dd && [...this.dd],
+      d = this.news;
+    this.dd = this.news = null;
+    if (this.hub) a && this.cs?.forEach(c => c.open && c.send({ k: 'd', a }));
+    else if (d && this.c?.open) this.c.send({ k: 'd', d });
   }
   send(t, d) {
     if (this.hub) {
@@ -432,6 +478,7 @@ class PeerRoom extends Room {
 }
 export const net = {
   room: null,
+  why: '', // how the last room ended: 'left', or that the connection was lost
   L: new Set(),
   onChange(f) {
     this.L.add(f);
@@ -441,7 +488,7 @@ export const net = {
     this.L.forEach(f => f(this.room));
   },
 };
-export async function openRoom(code, { create = false, role = 'student' } = {}) {
+export async function openRoom(code, { create = false, again = false, role = 'student' } = {}) {
   net.room?.leave();
   net.room = null;
   code = cleanCode(code);
@@ -459,6 +506,10 @@ export async function openRoom(code, { create = false, role = 'student' } = {}) 
           R = await PeerRoom.open(code, first, create);
         } catch (e) {
           if (!create || e?.type !== 'unavailable-id' || n > 3) throw e;
+          if (again) {
+            create = false; // my own class is still open on another phone: join it, as its host
+            continue;
+          }
           code = newCode(); // somebody else is using that code: never walk into their class
         }
     }
@@ -466,6 +517,7 @@ export async function openRoom(code, { create = false, role = 'student' } = {}) 
   R.onEnd(w => {
     if (net.room === R) {
       net.room = null;
+      net.why = w;
       net.tell();
     }
   });
@@ -473,6 +525,11 @@ export async function openRoom(code, { create = false, role = 'student' } = {}) 
   net.tell();
   return R;
 }
+/* a phone that is put away says so at once, and the others do not wait for it */
+document.addEventListener('visibilitychange', () => {
+  net.room?.set({ aw: document.hidden ? 1 : null });
+  net.room?.hurry?.();
+});
 /* a tutor’s phone should not go dark in the middle of a lesson */
 let lock = null;
 const awake = async () => {
@@ -491,38 +548,32 @@ const awake = async () => {
 };
 net.onChange(awake);
 document.addEventListener('visibilitychange', awake);
-/* long-term shared things: high scores and the question board */
+/* the table everyone on the Claude page shares: one row per person, with the best of every game */
 export const board = {
-  async post(game, score) {
+  async post() {
     const db = await caps.db,
       id = await uid();
     if (!db || !id) return false;
     try {
-      const d = db.doc(`scores/${id}`),
-        s = await d.get(),
-        { n, ...old } = s.exists ? s.data() : {};
-      if ((old[game] || 0) >= score) return true;
-      await d.set({ ...old, [game]: score, a: S.av, ...(S.nick ? { n: myName().slice(0, 24) } : {}) });
+      const { n, ...r } = record();
+      await db.doc(`scores/${id}`).set({ v: 2, ...r, ...(S.nick ? { n } : {}) }); // only a chosen nickname is stored
       return true;
     } catch {
       return false;
     }
-  }, // only a chosen nickname is stored
-  async top(game) {
+  },
+  /* fetch the rows of the others; true when they have come */
+  async all() {
     const db = await caps.db,
       u = await caps.user;
-    if (!db) return null;
+    if (!db) return false;
     try {
-      const s = await db.collection('scores').get(),
-        l = s.docs
-          .map(d => ({ ...d.data(), id: d.id }))
-          .filter(d => +d[game])
-          .sort((a, b) => b[game] - a[game])
-          .slice(0, 10),
+      const l = (await db.collection('scores').get()).docs.map(d => ({ ...d.data(), id: d.id })).filter(d => d.v === 2),
         ps = l.length && u?.profiles ? await u.profiles(l.map(x => x.id)).catch(() => ({})) : {};
-      return l.map(d => ({ n: String(d.n || ps[d.id]?.name || 'Someone').slice(0, 24), a: +d.a || 0, s: +d[game] || 0 }));
+      setShared(l.map(d => [d.id, { ...d, n: d.n || ps[d.id]?.name || 'Someone' }]));
+      return true;
     } catch {
-      return null;
+      return false;
     }
   },
 };

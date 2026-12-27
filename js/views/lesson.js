@@ -43,7 +43,7 @@ export async function view({ mod: m, id }) {
     bRead = tool('sound', 'Read aloud', () => read()),
     bBig = tool('expand', 'Bigger model', () => {
       big = !big;
-      st.style.height = big ? '78svh' : '';
+      st.style.height = big ? 'calc(78 * var(--vh))' : '';
       bBig.replaceChildren(icon(big ? 'shrink' : 'expand'));
     });
   const st = h(
@@ -105,7 +105,7 @@ export async function view({ mod: m, id }) {
             { href: `#${b.kind === 'lab' ? 'lab' : 'g'}-${b.id}` },
             icon(b.kind === 'lab' ? 'labs' : 'play', 34),
             h('h3', x.title),
-            h('p', b.text[0] || x.sub),
+            h('p', b.text[0] || x.sub || x.goal),
           ),
         );
     } else if (b.t === 'recap')
@@ -211,8 +211,9 @@ export async function view({ mod: m, id }) {
   const choose = () => {
     const wide = innerWidth >= 900,
       line = wide ? innerHeight * 0.42 : st.getBoundingClientRect().bottom + (innerHeight - st.getBoundingClientRect().bottom) * 0.42;
-    let best = steps[0];
-    for (const b of steps) if (b.el.getBoundingClientRect().top < line) best = b;
+    const shown = steps.filter(b => b.s); // a step without a picture of its own keeps the one before
+    let best = shown[0];
+    for (const b of shown) if (b.el.getBoundingClientRect().top < line) best = b;
     act(best);
     const H = document.documentElement,
       p = scrollY / Math.max(1, H.scrollHeight - innerHeight);

@@ -1,89 +1,138 @@
-import { h, icon, btn, plate, face } from '../ui.js';
-import { GAMES } from '../games/index.js';
+// The Play page, and the frame around every game: intro, countdown, the race against others, the result.
+import { h, icon, btn, plate, face, clamp, toast, sheet, S as T } from '../ui.js';
+import { GAMES, MOVED } from '../games/index.js';
 import { S, save, gain, checkBadges } from '../store.js';
-import { net, board } from '../net.js';
-import { missing } from '../content.js';
+import { net, board, onClaude } from '../net.js';
+import { missing, MODULES } from '../content.js';
 import { roomPanel } from './class.js';
+import { stars, played, record, win, counted, table, roomTable, meet, challenge, challengeLink } from '../league.js';
 import * as snd from '../sound.js';
+
 export async function view(r) {
-  return r.v === 'play' ? list() : game(r.id);
+  if (r.v === 'play') return list();
+  if (r.v === 'c') {
+    const c = challenge(r.id);
+    if (!c) throw missing('challenge');
+    if (c.i) meet(c.i, c.rec);
+    return game(c.g, c);
+  }
+  return game(r.id);
+}
+export const starRow = (n, size = 34) =>
+  h(
+    'span.stars',
+    { role: 'img', 'aria-label': `${n} of 3 stars` },
+    [1, 2, 3].map(i => h('i' + (i <= n ? '.on' : ''), { style: { '--i': i } }, icon('star', size))),
+  );
+export const place = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th'));
+/* on phones this opens WhatsApp and the like; elsewhere the link is copied */
+export async function share(text, url) {
+  try {
+    if (navigator.share) return void (await navigator.share({ title: 'PhysioQuest', text, url }));
+  } catch (e) {
+    if (e?.name === 'AbortError') return;
+  }
+  try {
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    toast('Link copied. Paste it into a message.');
+  } catch {
+    sheet(
+      'Send this link',
+      h(
+        'div.stack',
+        h('p', text),
+        h('input', { type: 'text', readonly: true, value: url, 'aria-label': 'Link', onfocus: e => e.currentTarget.select() }),
+      ),
+    );
+  }
+}
+/* where I stand, with a way to the whole table */
+export function standing() {
+  const l = table(),
+    i = l.findIndex(x => x.me),
+    my = l[i],
+    alone = l.length < 2,
+    gap = x => (x.s > my.s ? `, ${(x.s - my.s).toLocaleString('en')} behind ${x.n}` : `, level with ${x.n}`);
+  return h(
+    'a.standing',
+    { href: '#ranks' },
+    h(
+      'span.faces',
+      l.slice(0, 3).map(x => face(x, 40)),
+    ),
+    h(
+      'span',
+      h('b', alone ? 'Leaderboard' : `You are ${place(my.i)} of ${l.length}`),
+      h(
+        'small',
+        my?.s
+          ? `${my.s.toLocaleString('en')} points${alone ? '. Play with others to fill the table.' : i ? gap(l[i - 1]) : ', nobody above you'}`
+          : 'Play any game to get on the table.',
+      ),
+    ),
+    icon('next', 24),
+  );
 }
 function list() {
+  let me = standing();
+  if (onClaude)
+    board.all().then(got => {
+      if (!got) return;
+      const e = standing();
+      me.replaceWith(e);
+      me = e;
+    });
   return {
     title: 'Play',
     node: h(
       'div.pad.stack',
       h('h1', 'Play your way to the exam'),
-      h('p.muted', 'Six games, alone or together. Everyone in a room gets the same challenge at the same moment.'),
+      h('p.muted', 'Nine games, alone or together. Each one gives up to 1,000 points, and your best in every game counts for the leaderboard.'),
+      me,
       h(
-        'div.duo',
-        { style: { 'grid-template-columns': 'repeat(auto-fit,minmax(min(100%,340px),1fr))' } },
-        Object.entries(GAMES).map(([id, g]) =>
-          h(
+        'div.gcards',
+        Object.entries(GAMES).map(([id, g]) => {
+          const best = S.games[id]?.best;
+          return h(
             'a.gcard',
             { href: '#g-' + id },
             plate(g.plate, ''),
             h(
               'div.t',
+              h('small', g.skill),
               h('h2', g.title),
-              h('p', g.sub + '.'),
-              S.games[id]?.best ? h('div.row', icon('trophy', 20), h('b', `Your best: ${S.games[id].best}`)) : null,
+              h('p', g.goal),
+              h('div.row', best ? [starRow(stars(best), 20), h('b', `Best ${best}`)] : h('span.new', 'Not played yet')),
             ),
-          ),
-        ),
+          );
+        }),
       ),
       h('div', { style: { 'margin-top': '10px' } }, h('h2', { style: { 'margin-bottom': '14px' } }, 'Play together'), roomPanel()),
     ),
   };
 }
-async function game(id) {
+async function game(id, rival) {
+  id = MOVED[id] || id;
   const G = Object.hasOwn(GAMES, id) && GAMES[id];
   if (!G) throw missing('game ' + id);
   const mod = await G.load(),
     root = h('div.game'),
+    sound = h('button.icon', {
+      type: 'button',
+      'aria-label': 'Sound on or off',
+      onclick: () => {
+        S.set.sound = !S.set.sound;
+        save();
+        sound.replaceChildren(icon(S.set.sound ? 'sound' : 'mute'));
+      },
+    }),
     hud = h(
       'div.hud',
-      h(
-        'div.row',
-        { style: { 'margin-left': 'auto', gap: '6px', 'flex-wrap': 'nowrap' } },
-        h(
-          'button.icon',
-          {
-            type: 'button',
-            'aria-label': 'Sound on or off',
-            style: { background: '#022c2cb8' },
-            onclick: e => {
-              S.set.sound = !S.set.sound;
-              save();
-              e.currentTarget.replaceChildren(icon(S.set.sound ? 'sound' : 'mute'));
-            },
-          },
-          icon(S.set.sound ? 'sound' : 'mute'),
-        ),
-        h(
-          'button.icon',
-          { type: 'button', 'aria-label': 'Leave the game', style: { background: '#022c2cb8' }, onclick: () => quit() },
-          icon('close'),
-        ),
-      ),
+      h('div.tools2', sound, h('button.icon', { type: 'button', 'aria-label': 'Leave the game', onclick: () => quit() }, icon('close'))),
     ),
-    ranks = h('ol', {
-      style: {
-        position: 'absolute',
-        left: '12px',
-        right: '12px',
-        top: 'calc(70px + var(--st))',
-        'z-index': 4,
-        margin: 0,
-        padding: 0,
-        'list-style': 'none',
-        display: 'none',
-        gap: '6px',
-        overflow: 'hidden',
-        'pointer-events': 'none',
-      },
-    });
-  root.append(hud, ranks);
+    race = h('div.race', { 'aria-hidden': 'true' });
+  sound.append(icon(S.set.sound ? 'sound' : 'mute'));
+  root.append(hud, race);
   let stop = null,
     rid = 0,
     live = false,
@@ -91,48 +140,51 @@ async function game(id) {
     lastT = 0,
     cd = 0,
     overEl = null,
-    stateOff;
-  const over = (...k) => {
+    stateOff,
+    cur = 0,
+    misses = [],
+    now = { seed: 0, opt: '' },
+    sent = '', // what the room last heard of this game
+    ended = null; // renews the buttons of the result page
+  if (onClaude) board.all(); // the shared table, for the place on the result page
+  const over = (cls, ...k) => {
       overEl?.remove();
-      overEl = h('div.over', k);
+      overEl = h('div.over.' + cls, k);
       root.append(overEl);
       return overEl;
     },
     clear = () => {
       overEl?.remove();
       overEl = null;
-    };
-  const room = () => net.room,
+    },
+    room = () => net.room,
     players = () => room()?.list() || [],
-    hostS = () => room()?.host?.p.s;
+    hostS = () => room()?.host?.p.s,
+    seed = () => 1 + ((Math.random() * 1e6) | 0);
   const intro = () => {
     live = false;
     root.classList.remove('full');
-    const R = room();
+    race.replaceChildren();
+    const R = room(),
+      best = S.games[id]?.best;
     over(
-      h('img', {
-        src: `plates/${G.plate}.webp`,
-        alt: '',
-        style: { position: 'absolute', inset: 0, width: '100%', height: '100%', 'object-fit': 'cover', 'z-index': -1, opacity: 0.45 },
-      }),
+      'intro',
+      plate(G.plate, '', 'back'),
       h('h1', G.title),
+      h('p.goal', G.goal),
       h(
-        'ul',
-        {
-          style: {
-            'list-style': 'none',
-            margin: 0,
-            padding: 0,
-            display: 'grid',
-            gap: '8px',
-            'max-width': '42ch',
-            'font-size': '18px',
-            'line-height': 1.4,
-          },
-        },
+        'ol.how',
         G.how.map(x => h('li', x)),
       ),
-      mod.setup && (!R || R.isHost) && mod.setup(),
+      R && G.team && h('p.goal', G.team),
+      rival &&
+        !R &&
+        h(
+          'div.rival',
+          face(rival, 44),
+          h('span', h('b', `${rival.n} scored ${rival.p}`), h('small', 'You get the very same round. Can you beat it?')),
+        ),
+      mod.setup && !rival && (!R || R.isHost) && mod.setup(),
       R
         ? R.isHost
           ? [
@@ -141,25 +193,18 @@ async function game(id) {
             ]
           : h('p', { style: { 'font-weight': 700 } }, `You are in room ${R.code}. ${R.host?.p.n || 'The host'} starts the game.`)
         : [
-            btn(G.solo, () => begin((Math.random() * 1e6) | 0, null), { kind: 'red', icon: 'go' }),
-            btn('Play with others', () => together(), { icon: 'class' }),
+            btn(rival ? 'Take the challenge' : 'Start', () => begin(rival?.seed || seed(), null, 0, rival ? rival.opt : (mod.opt?.() ?? '')), {
+              kind: 'red',
+              icon: 'go',
+            }),
+            !rival && btn('Play with others', together, { icon: 'class' }),
           ],
-      h('div', { id: 'top10', style: { width: 'min(100%,380px)' } }),
+      best ? h('p.row.mid', starRow(stars(best), 22), h('b', `Your best: ${best}`)) : null,
     );
-    board.top(id).then(t => {
-      const e = overEl?.querySelector('#top10');
-      if (!t?.length || !e) return;
-      e.append(
-        h('p', { style: { 'font-weight': 700, margin: '8px 0' } }, 'High scores'),
-        h(
-          'ol.board',
-          t.slice(0, 5).map((x, i) => h('li', h('b', i + 1), face(x, 28), h('span', x.n), h('b', x.s))),
-        ),
-      );
-    });
   };
   const together = () =>
     over(
+      'intro',
       h('h1', 'Who is playing?'),
       h('div', { style: { width: 'min(100%,460px)', 'text-align': 'left' } }, roomPanel({ compact: true })),
       btn('Back', intro, { kind: 'quiet' }),
@@ -167,74 +212,104 @@ async function game(id) {
   const launch = async () => {
     const R = room();
     if (!R?.isHost) return;
-    const seed = (Math.random() * 1e6) | 0,
-      keys = mod.prepare ? await mod.prepare(seed) : null,
-      r = Date.now();
-    R.set({ s: { m: 'game', g: id, r, seed, keys, v: null } });
+    const s = seed(),
+      o = mod.opt?.() ?? '',
+      keys = mod.prepare ? await mod.prepare(s, o).catch(() => null) : null;
+    if (mod.prepare && !keys?.length) return toast('The game did not load. Check your connection, then try again.');
+    if (R.over || !R.isHost) return;
+    R.set({ s: { ...hostS(), m: 'game', g: id, r: Date.now(), seed: s, keys, o, fin: 0 } });
   };
-  const begin = async (seed, keys, r) => {
+  /* the cards or questions did not come */
+  const trouble = again =>
+    over(
+      'intro',
+      h('h1', 'This game did not load'),
+      h('p', 'Check your connection, then try again.'),
+      btn('Try again', again, { kind: 'red', icon: 'reset' }),
+      h('a.btn.quiet', { href: '#play' }, 'Other games'),
+    );
+  const begin = async (sd, keys, r, opt = '') => {
     stop?.();
     stop = null;
     clear();
+    clearInterval(cd);
     snd.audio();
     rid = r || Date.now();
     live = false;
-    const R = room() && r ? room() : null;
-    if (!keys && mod.prepare) keys = await mod.prepare(seed);
+    cur = 0;
+    misses = [];
+    sent = '';
+    now = { seed: sd, opt };
+    const R = room() && r ? room() : null,
+      my = rid;
+    if (!keys && mod.prepare) {
+      keys = await mod.prepare(sd, opt).catch(() => null);
+      if (my !== rid) return;
+      if (!keys?.length) return trouble(() => begin(sd, null, r, opt));
+    }
     root.classList.add('full');
-    let left = 3,
-      flat = false; // no 3D here, and the game cannot do without
+    let flat = false; // no 3D here, and the game cannot do without
     const ctx = {
       root,
       hud,
-      seed,
+      seed: sd,
+      opt,
       room: R,
       rid,
+      first: !S.games[id]?.plays, // the first game ever starts more slowly and explains more
+      top: R || rival ? 122 : 78, // the game's own things start below this line
       data: { keys },
       go: () => live,
       mates: () =>
         R
           ? players()
               .filter(p => !p.me && p.p.g?.r === rid)
-              .map(p => ({ id: p.id, n: String(p.p.n || '').slice(0, 14), s: p.p.g.s, ...p.p.g.x }))
+              .map(p => ({ id: p.id, n: String(p.p.n || '').slice(0, 14), a: p.p.a, s: p.p.g.s, ...p.p.g.x }))
           : [],
-      tick(score, x, now) {
-        if (!R) return;
+      tick(score, x, at) {
+        cur = clamp(Math.round(score), 0, 1000);
         const t = performance.now();
-        if (!now && t - lastT < 140) return;
+        if (!at && t - lastT < (players().length > 8 ? 450 : 160)) return;
         lastT = t;
-        R.set({ g: { r: rid, s: score, x } });
+        const k = cur + JSON.stringify(x);
+        if (k !== sent) R?.set({ g: { r: rid, s: cur, x } }); // nothing new, nothing sent
+        sent = k;
         rank();
       },
-      push(v) {
-        const s = hostS();
-        if (s && R?.isHost) R.set({ s: { ...s, v } });
-      },
-      pull: () => {
-        const s = hostS();
-        return s?.r === rid ? s.v : null;
-      },
+      pace: pace(R, rid),
+      /* something to look at again afterwards: what it was, the right answer, the module it belongs to */
+      miss: (q, a, l) => misses.length < 12 && !misses.some(m => m.q === q) && misses.push({ q, a, l }),
       finish: res => done(res, R),
       probe: window.__probe,
       no3d: () => {
         flat = true;
         over(
+          'intro',
           h('h1', 'This game needs 3D graphics'),
-          h('p', 'Your browser has WebGL switched off or does not support it. Quiz Clash and Keep It or Pee It work without it.'),
-          h('a.btn', { href: '#play' }, 'Other games'),
+          h('p', 'Your browser has WebGL switched off or does not support it. These games work without it.'),
+          h(
+            'div.row.mid',
+            Object.entries(GAMES)
+              .filter(([, g]) => g.flat !== false)
+              .map(([i, g]) => h('a.chip', { href: '#g-' + i }, g.title)),
+          ),
         );
         return () => {};
       },
     };
     stop = mod.start(ctx) || (() => {});
-    clearInterval(cd);
     if (flat) return;
-    const num = over(h('b.num', { style: { 'font-size': '110px' } }, '3'));
-    num.style.background = '#022c2c66';
-    const tickd = () => {
-      left--;
-      if (left > 0) {
-        num.firstChild.textContent = left;
+    if (mod.calm && !R) {
+      live = true;
+      return;
+    }
+    let left = 3;
+    const num = h('b.num', '3');
+    over('count', num);
+    snd.tick();
+    cd = setInterval(() => {
+      if (--left > 0) {
+        num.textContent = left;
         snd.tick();
       } else {
         clearInterval(cd);
@@ -242,85 +317,92 @@ async function game(id) {
         live = true;
         snd.beep();
       }
+    }, 750);
+  };
+  /* Games in which a room goes from question to question together. Every device says how far it has got, and all of them follow whoever is
+     furthest. One device leads, which means that it goes on at once: the host’s, or the first in line when the host has left the game. The
+     others go on by themselves a little later, so that nobody is stuck when a phone has gone to sleep. */
+  const pace = (R, r) => {
+    const alone = () => !R || R.over,
+      plays = p => p.p.g?.r === r && !p.p.aw; // in this round, and not put away
+    return {
+      alone,
+      lead() {
+        if (alone()) return true;
+        const H = R.host,
+          s = H?.p.s;
+        if (H && !H.p.aw && (plays(H) || (s?.m === 'game' && s.r === r))) return H.id === R.id;
+        return R.list().find(p => p.me || plays(p))?.me ?? true;
+      },
+      at: n => R?.set({ w: { r, n } }),
+      far: () => (alone() ? 0 : Math.max(0, ...R.list().map(p => (p.p.w?.r === r ? Math.trunc(+p.p.w.n) || 0 : 0)))),
+      answered: k => R?.set({ y: k }),
+      /* has everybody in this round answered? all: everybody in the room, also those whose game is still loading */
+      ready: (k, all) => R?.p.y === k && (alone() || R.list().every(p => p.me || p.p.aw || p.p.y === k || (!all && !plays(p)))),
+      here: () => (alone() ? [] : R.list().filter(p => p.me || plays(p))),
     };
-    snd.tick();
-    cd = setInterval(tickd, 750);
   };
+  /* small faces on a line from 0 to 1,000 points */
   const rank = () => {
-    const now = performance.now();
-    if (now - (rank.t || 0) < 300) return;
-    rank.t = now;
-    const l = players()
-      .filter(p => p.p.g?.r === rid)
-      .sort((a, b) => b.p.g.s - a.p.g.s)
-      .slice(0, 3);
-    if (l.length < 2 || G.coop) {
-      ranks.style.display = 'none';
-      return;
+    const t = performance.now();
+    if (t - (rank.t || 0) < 300) return;
+    rank.t = t;
+    let l = room()
+      ? players()
+          .filter(p => p.p.g?.r === rid)
+          .map(p => ({ k: p.id, me: p.me, a: p.p.a, n: p.p.n, s: p.me ? cur : p.p.g.s }))
+      : rival
+        ? [
+            { k: 'r', a: rival.a, n: rival.n, s: rival.p },
+            { k: 'me', me: true, a: S.av, s: cur },
+          ]
+        : [];
+    if (l.length < 2) return race.replaceChildren();
+    l = l.sort((a, b) => b.s - a.s).filter((x, i) => i < 5 || x.me);
+    const was = new Map([...race.children].map(e => [e.dataset.k, e]));
+    l.reverse().forEach(x => {
+      let e = was.get(x.k);
+      was.delete(x.k);
+      if (!e)
+        race.append(
+          (e = h(
+            'div' + (x.me ? '.me' : ''),
+            { 'data-k': x.k },
+            face(x, x.me ? 34 : 28),
+            h('small', x.me ? 'You' : String(x.n || 'Guest').slice(0, 10)),
+          )),
+        );
+      e.style.left = clamp(x.s, 0, 1000) / 10 + '%';
+    });
+    was.forEach(e => e.remove());
+    /* names only where there is room for them: mine first, then the leader's */
+    const w = race.clientWidth || 300,
+      taken = [];
+    for (const x of [...l].sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || b.s - a.s)) {
+      const p = (clamp(x.s, 0, 1000) / 1000) * w,
+        free = taken.every(q => Math.abs(q - p) > 58);
+      race.querySelector(`[data-k="${CSS.escape(x.k)}"] small`)?.toggleAttribute('hidden', !free);
+      if (free) taken.push(p);
     }
-    ranks.style.display = 'flex';
-    ranks.replaceChildren(
-      ...l.map((p, i) =>
-        h(
-          'li',
-          {
-            style: {
-              background: p.me ? 'var(--bone)' : '#022c2cb8',
-              color: p.me ? '#052f2f' : '#fff',
-              'border-radius': '9px',
-              padding: '4px 10px',
-              font: '600 14px/1.3 var(--text)',
-              display: 'flex',
-              gap: '8px',
-              'white-space': 'nowrap',
-            },
-          },
-          h('span', `${i + 1}  ${p.me ? 'You' : p.p.n || 'Guest'}`),
-          h('b', p.p.g.s),
-        ),
-      ),
-    );
   };
-  const done = (res, R) => {
-    live = false;
-    root.classList.remove('full');
-    ranks.style.display = 'none';
-    const g = (S.games[id] ||= {}),
-      best = res.score > (g.best || 0);
-    g.plays = (g.plays || 0) + 1;
-    if (best) g.best = res.score;
-    if (R && players().length > 1) S.games.team = Date.now();
-    save();
-    checkBadges();
-    gain(Math.min(60, 12 + Math.round(res.score / (id === 'quiz' ? 180 : 45))), 'game');
-    board.post(id, res.score);
-    if (best) snd.win();
-    R?.set({ g: { r: rid, s: res.score, d: 1 } });
-    if (R?.isHost && hostS())
-      setTimeout(() => {
-        const x = hostS();
-        if (x?.r === rid) R.set({ s: { ...x, fin: 1 } });
-      }, 2500);
-    const st = stop;
-    setTimeout(() => {
-      if (stop === st) {
-        stop?.();
-        stop = null;
-      }
-    }, 60);
-    const list = h('ol.board'),
+  const results = (R, r) => {
+    const rows = h('ol.board.wide'),
       paint = () => {
-        if (!R) return;
-        list.replaceChildren(
-          ...players()
-            .filter(p => p.p.g?.r === rid)
+        const tot = new Map(roomTable(R).map(x => [x.id, x]));
+        rows.replaceChildren(
+          ...R.list()
+            .filter(p => p.p.g?.r === r)
             .sort((a, b) => b.p.g.s - a.p.g.s)
             .map((p, i) =>
               h(
                 'li' + (p.me ? '.me' : ''),
                 h('b', i + 1),
-                face(p.p, 30),
-                h('span', (p.me ? 'You' : p.p.n || 'Guest') + (p.p.g.d ? '' : ' …')),
+                face(p.p, 32),
+                h(
+                  'span',
+                  (p.me ? 'You' : p.p.n || 'Guest') + (p.p.g.d ? '' : ', still playing'),
+                  h('small', `${(tot.get(p.p.id || p.id)?.s || 0).toLocaleString('en')} in this room`),
+                ),
                 h('b', p.p.g.s),
               ),
             ),
@@ -328,22 +410,118 @@ async function game(id) {
       };
     paint();
     off?.();
-    off = R?.onPeople(paint);
+    off = R.onPeople(paint);
+    return rows;
+  };
+  /* my place in this game, with the people just above and below */
+  const nearMe = () => {
+    const l = table({ game: id }),
+      i = l.findIndex(x => x.me);
+    if (l.length < 2 || i < 0) return null;
+    const from = clamp(i - 2, 0, Math.max(0, l.length - 5));
+    return [
+      h('h2', `You are ${place(l[i].i)} of ${l.length} in this game`),
+      h(
+        'ol.board.wide',
+        l.slice(from, from + 5).map(x => h('li' + (x.me ? '.me' : ''), h('b', x.i), face(x, 32), h('span', x.me ? 'You' : x.n), h('b', x.s))),
+      ),
+    ];
+  };
+  const done = (res, R) => {
+    const r = rid,
+      here = !!R && !R.over; // the room may have closed while the game went on
+    live = false;
+    clearInterval(cd);
+    root.classList.remove('full');
+    const score = clamp(Math.round(res.score), 0, 1000),
+      st = stars(score),
+      had = S.games[id]?.best || 0,
+      best = played(id, score);
+    cur = score;
+    if (here && players().length > 1) S.team = Date.now();
+    save();
+    gain(10 + Math.round(score / 25), 'game');
+    checkBadges();
+    board.post(); // also when only this week’s best has changed
+    if (st > 1 || best) snd.win();
+    if (R) R.set({ g: { r, s: score, d: 1 }, rec: record(), ...win(R.code, score, r) });
+    if (here && R.isHost)
+      setTimeout(() => {
+        const x = R.host?.p.s;
+        if (!R.over && R.isHost && x?.r === r && !x.fin) R.set({ s: { ...x, fin: 1 } });
+      }, 2500);
+    const was = stop;
+    setTimeout(() => {
+      if (stop === was) {
+        stop?.();
+        stop = null;
+        race.replaceChildren();
+      }
+    }, 60);
+    const mods = [...new Set(misses.map(m => m.l).filter(Boolean))].map(m => MODULES.find(x => x.id === m)).filter(Boolean),
+      d = rival && score - rival.p,
+      send = () =>
+        share(
+          d > 0
+            ? `I beat ${rival.n}: ${score} points in ${G.title}. Your turn!`
+            : `I scored ${score} points in ${G.title} on PhysioQuest. Can you beat me?`,
+          challengeLink(id, now.seed, score, now.opt),
+        ),
+      acts = h('div.stack.acts');
+    ended = () => {
+      const Q = room(); // it may close, or a new host may take over, while this page is up
+      acts.replaceChildren(
+        ...[
+          Q
+            ? Q.isHost
+              ? [
+                  btn('Play again', launch, { kind: 'red', icon: 'reset' }),
+                  h('a.btn', { href: '#play' }, icon('play', 20), 'Choose another game'),
+                  btn('Show the podium', () => Q.set({ s: { ...Q.host.p.s, m: 'podium', r: Date.now(), fin: 1 } }), { icon: 'trophy' }),
+                ]
+              : h('p', { style: { 'font-weight': 700 } }, `${Q.host?.p.n || 'The host'} chooses what comes next.`)
+            : [
+                btn('Play again', () => begin(rival && d <= 0 ? rival.seed : seed(), null, 0, now.opt), { kind: 'red', icon: 'reset' }),
+                !onClaude && btn(rival && d > 0 ? 'Send it back' : 'Challenge a friend', send, { icon: 'send' }),
+              ],
+          h('a.btn.quiet', { href: '#ranks' }, icon('trophy', 20), 'Leaderboard'),
+          h('a.btn.quiet', { href: Q ? '#class' : '#play' }, Q ? 'Back to the room' : 'Other games'),
+        ]
+          .flat()
+          .filter(Boolean),
+      );
+    };
+    ended();
     over(
-      h('h1', res.title || (best ? 'A new best' : 'Well played')),
-      h('b.num', { style: { 'font-size': '64px', color: 'var(--fat)' } }, res.score),
-      res.lines.map(l => h('p', l)),
-      R && !res.coop && list,
-      R
-        ? R.isHost
-          ? btn('Play again', launch, { kind: 'red', icon: 'reset' })
-          : h('p', { style: { 'font-weight': 700 } }, 'Waiting for the host…')
-        : btn('Play again', () => begin((Math.random() * 1e6) | 0, null), { kind: 'red', icon: 'reset' }),
-      h('a.btn.quiet', { href: R ? '#class' : '#play' }, R ? 'Back to the room' : 'Other games'),
+      'end',
+      h('h1', res.title || ['Keep going', 'Good start', 'Well played', 'Superb'][st]),
+      starRow(st, 46),
+      h('p.points', h('b.num', score), h('span', ' of 1,000')),
+      best && had > 0 && h('p.best', icon('trophy', 20), `A new best, ${score - had} more than before`),
+      rival && !R && h('p.goal', d > 0 ? `You beat ${rival.n} by ${d}.` : d ? `${rival.n} stays ahead by ${-d}.` : `A draw with ${rival.n}.`),
+      (res.lines || []).map(l => h('p', l)),
+      misses.length > 0 &&
+        h(
+          'div.again',
+          h('h2', 'Worth another look'),
+          misses.slice(0, 4).map(m => h('p', h('b', T(m.q)), T(m.a))),
+          mods.slice(0, 2).map(m => h('a.btn.quiet', { href: '#m-' + m.id }, icon('learn', 20), `Lessons: ${m.title}`)),
+        ),
+      here ? results(R, r) : nearMe(),
+      acts,
     );
   };
+  /* out of the round: a host hands on the lead, and a half-played game leaves the race */
+  const leave = () => {
+    const R = room(),
+      s = hostS();
+    if (!R || !rid) return;
+    if (R.isHost && s?.m === 'game' && s.r === rid && !s.fin) R.set({ s: { ...s, m: 'lobby' } });
+    if (R.p.g?.r === rid && !R.p.g.d) R.set({ g: null });
+    if (R.p.w) R.set({ w: null });
+  };
   const quit = () => {
-    if (live && room()?.isHost && hostS()?.r === rid) room().set({ s: { m: 'lobby' } });
+    leave();
     stop?.();
     stop = null;
     location.hash = room() ? 'class' : 'play';
@@ -351,31 +529,33 @@ async function game(id) {
   const watch = () => {
     stateOff?.();
     const R = room();
-    if (!R) {
-      if (!live && !stop) intro();
-      return;
-    }
+    if (!R) return;
     let seen = 0;
     stateOff = R.onPeople(() => {
       const s = hostS();
-      if (s?.m === 'game' && s.g === id && !s.fin && s.r !== seen && s.r !== rid) {
+      if (s?.m === 'game' && s.g === id && !s.fin && s.r !== seen && s.r !== rid && !counted(R.code, s.r)) {
         seen = s.r;
         off?.();
-        begin(s.seed, s.keys, s.r);
-      } else if (!live && !stop && overEl && !overEl.querySelector('.board')) {
-        const k = players().length + (R.isHost ? 'h' : '');
+        begin(s.seed, s.keys, s.r, s.o || '');
+      } else if (!live && !stop) {
+        const k = `${players().length} ${R.isHost} ${R.host?.p.n}`;
         if (watch.k !== k) {
           watch.k = k;
-          intro();
+          renew();
         }
       }
       if (live) rank();
     });
   };
+  /* the room has changed: renew the page that is up */
+  const renew = () => {
+    if (overEl?.classList.contains('end')) ended?.();
+    else if (!live && !stop) intro();
+  };
   const un = net.onChange(() => {
     watch.k = '';
     watch();
-    if (!stop) intro();
+    renew();
   });
   return {
     title: G.title,
@@ -385,13 +565,15 @@ async function game(id) {
       watch();
     },
     cleanup() {
+      leave();
       live = false;
+      rid = 0;
       clearInterval(cd);
       stop?.();
+      stop = null;
       off?.();
       stateOff?.();
       un();
-      document.body.classList.remove('ingame');
     },
   };
 }

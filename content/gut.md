@@ -58,14 +58,14 @@ The enteric nervous system can run the gut with every outside nerve cut. It uses
 - The colon saves water and hosts bacteria.
 
 == acid | The acid bath | 8 | gut
-> Your stomach makes acid strong enough to dissolve a razor blade. So why does it not dissolve you?
+> Your stomach makes acid strong enough to eat into a razor blade. So why does it not eat into you?
 @ stomach | hide colon jejunum ileum rectum appendix | ghost liver | focus stomach | labels stomach oesophagus duodenum
 ## Store, churn, sterilise
 The [[stomach]] is a stretchy bag. It holds a litre or more, churns food into soup, kills most germs and begins on protein. Then it lets the soup out through the [[pylorus]], a spoonful at a time.
 @ cell:home | focus mitochondria membrane | labels mitochondria
 ## Cells that pump acid
 [[Parietal cells]] in the wall use a pump that swaps potassium for hydrogen ions, at a million times the concentration in blood. The same cells make **intrinsic factor**, without which vitamin B12 cannot be absorbed. Their neighbours, the chief cells, release pepsinogen. Acid turns it into [[pepsin]], which cuts protein.
-@ stomach | hide colon jejunum ileum rectum appendix | ghost liver | focus stomach pancreas
+@ stomach | hide colon jejunum ileum rectum appendix | ghost liver | focus stomach duodenum | labels stomach duodenum
 ## Three voices say “more”
 Three signals tell the parietal cell to work: **acetylcholine** from the vagus, **gastrin** from the blood, and **histamine** from next door. Smelling food starts it, stretch keeps it going. When acid soup reaches the duodenum, hormones answer: “slow down, we are busy”.
 ~ Cooking in a restaurant

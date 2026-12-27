@@ -63,7 +63,7 @@ Tendons are not dead cables. The Achilles tendon stretches with each running ste
 Watch the model. The thick filaments stay the same length. The thin filaments stay the same length. They slide past each other, and the two Z discs are drawn together. More overlap, shorter sarcomere. That is the [[sliding filament]] idea.
 @ near | live slide=1 | focus thick_filament | labels thick_filament
 ## Heads that row
-Each myosin carries hundreds of little heads. A head grabs the thin filament, swings, lets go, and grabs again further along. Each swing moves the filament about 10 nanometres. Half the heads pull while the other half reset, so the filament never slips back.
+Each thick filament carries hundreds of little myosin heads. A head grabs the thin filament, swings, lets go, and grabs again further along. Each swing moves the filament about 10 nanometres. The heads take turns: while some pull, the others reset, so the filament never slips back.
 ~ A tug-of-war team
 A team pulls a rope hand over hand. At any moment some hands hold while others reach forwards. The rope moves smoothly, although every hand lets go again and again.
 - The rope = Actin
@@ -117,7 +117,7 @@ A third filament, titin, runs from the Z disc to the middle and works as a sprin
 @ home | live release=1 | labels terminal vesicles receptors
 ## The one synapse that never says maybe
 A motor nerve ends on a muscle fibre at the [[neuromuscular junction]]. One impulse releases about a hundred vesicles of **acetylcholine**. That is far more than needed, so every nerve impulse makes the fibre fire. There is no voting here.
-@ muscle:tunnels | focus end_plate t_tubules reticulum single_fibre nerve | labels end_plate t_tubules reticulum
+@ muscle:tunnels | zoom 2 | ghost reticulum | focus end_plate t_tubules nerve | labels end_plate t_tubules
 ## Down into the fibre
 The impulse spreads along the fibre and dives inside through narrow tunnels, the [[T-tubules]]. That matters. A fibre is thick, and its centre must contract at the same moment as its edge.
 @ sarcomere:near | live slide=0.2 | focus thin_filament reticulum | labels reticulum thin_filament

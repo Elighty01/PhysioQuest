@@ -1,343 +1,362 @@
-// Keep It or Pee It: the tubule in cross-section. Swipe up to the blood, down to the urine.
-import { h, rng, clamp } from '../ui.js';
-import { hud, frame } from './kit.js';
+// Keep It or Pee It. You are the wall of the kidney tubule: one thing after another floats past, and you decide.
+// Left goes through the wall into the blood, right goes on with the stream to the bladder.
+import { h, rng, shuffle, clamp } from '../ui.js';
+import { hud, frame, teller, pop, pictures, ready, board2d } from './kit.js';
 import * as snd from '../sound.js';
+
+/* name, clue, keep it on an ordinary day?, why */
 const K = {
-  glu: ['Glucose', '#ffd257', 1, 25, 'Always kept. It is fuel.'],
-  aa: ['Amino acid', '#ff9ad0', 1, 24, 'Always kept. Building blocks.'],
-  na: ['Na⁺', '#ff9a4a', 1, 20, 'Mostly kept, by order of aldosterone.'],
-  h2o: ['Water', '#8fdcff', 1, 22, 'Mostly kept. ADH decides the last part.'],
-  hco: ['HCO₃⁻', '#a5e8b0', 1, 21, 'Kept, to buffer acid.'],
-  urea: ['Urea', '#d9b24a', 0, 23, 'Waste from protein.'],
-  crea: ['Creatinine', '#c9a0e8', 0, 23, 'Waste from muscle. Never taken back.'],
-  h: ['H⁺', '#ff6a5a', 0, 18, 'Acid. Out it goes.'],
-  drug: ['Penicillin', '#e8e6f5', 0, 24, 'The kidney actively throws it out.'],
-  k: ['K⁺', '#9aa3ff', 0, 20, 'Too much is dangerous for the heart.'],
+  glu: ['Glucose', 'Fuel for every cell', 1, 'Glucose is fuel. A healthy kidney takes back all of it.'],
+  aa: ['Amino acid', 'A building block of protein', 1, 'Amino acids build your proteins. They all go back.'],
+  na: ['Sodium', 'The salt that holds water in the blood', 1, 'Sodium holds water in the blood. Over 99% goes back.'],
+  h2o: ['Water', 'You also lose it in breath and sweat', 1, 'Of 180 litres filtered a day, you can only spare one or two.'],
+  hco: ['Bicarbonate', 'It soaks up acid', 1, 'Bicarbonate is your buffer against acid. Lose it and the blood turns sour.'],
+  ca: ['Calcium', 'For bones, nerves and heartbeats', 1, 'Calcium is precious: bone, nerve and muscle all need it.'],
+  prot: [
+    'A small protein',
+    'It slipped through the filter',
+    1,
+    'Tubule cells swallow small proteins and reuse the parts. Protein in urine is a warning sign.',
+  ],
+  urea: ['Urea', 'What is left when protein is burnt', 0, 'Urea is waste from protein. About half is left in the urine, and that is enough.'],
+  crea: ['Creatinine', 'Worn-out muscle fuel', 0, 'Creatinine is muscle waste. The body never takes it back, so doctors use it to test the kidney.'],
+  drug: ['Penicillin', 'A drug, strange to the body', 0, 'The tubule throws penicillin out so fast that you need a new dose every few hours.'],
+  h: ['Hydrogen ion', 'This is acid', 0, 'Food makes acid every day. Only the kidney can throw it out for good.'],
+  k: ['Potassium', 'Too much of it stops the heart', 0, 'You eat more potassium than you need. The extra must leave, or the heartbeat fails.'],
 };
+/* heading, order, what floats past, what changes: [keep?, why] */
 const WAVES = [
-  ['Ordinary filtrate', 'Keep food, salt and water. Lose waste.', ['glu', 'na', 'h2o', 'urea', 'aa', 'crea'], {}],
-  ['ADH shouts: save every drop!', 'You are dehydrated. Water counts double.', ['h2o', 'h2o', 'h2o', 'na', 'urea', 'glu', 'crea'], { h2o: 2 }],
-  ['Acid attack', 'Blood pH is falling. Keep bicarbonate, lose H⁺.', ['hco', 'h', 'h', 'hco', 'na', 'urea', 'glu'], { hco: 2, h: 2 }],
-  ['You drank three litres', 'No ADH now. Let the water go!', ['h2o', 'h2o', 'h2o', 'na', 'glu', 'urea', 'aa'], { flip: 'h2o' }],
-  ['Potassium is high', 'Aldosterone: keep Na⁺, throw out K⁺.', ['k', 'k', 'na', 'na', 'h2o', 'glu', 'crea', 'drug'], { k: 2, na: 2 }],
-  ['Sugar flood', 'Diabetes: too much glucose. Save what you can.', ['glu', 'glu', 'glu', 'glu', 'h2o', 'na', 'urea', 'drug'], {}],
+  ['An ordinary day', 'Keep what the body can use. Lose the waste.', ['glu', 'urea', 'na', 'crea', 'h2o', 'aa', 'urea', 'ca'], {}],
+  [
+    'Hot sun, nothing to drink',
+    'ADH calls: save every drop of water!',
+    ['h2o', 'crea', 'h2o', 'na', 'urea', 'h2o', 'drug', 'glu'],
+    { h2o: [1, 'You are dry. ADH opens water channels, and the water goes back.'] },
+  ],
+  [
+    'Three litres of water at once',
+    'ADH is silent: let the extra water go.',
+    ['h2o', 'glu', 'h2o', 'urea', 'na', 'h2o', 'prot', 'crea'],
+    { h2o: [0, 'There is too much water in the blood. Without ADH it stays in the tubule and leaves.'] },
+  ],
+  ['Acid in the blood', 'Hard running made acid. Get the balance back.', ['h', 'hco', 'h', 'aa', 'hco', 'h', 'urea', 'hco'], {}],
+  ['Potassium is too high', 'Aldosterone orders: sodium in, potassium out.', ['k', 'na', 'k', 'ca', 'na', 'k', 'h2o', 'drug'], {}],
 ];
+const N = 40,
+  EACH = 25;
 export function start(ctx) {
-  const c = h('canvas.c'),
-    g = c.getContext('2d'),
-    H = hud({ sc: 'points', st: 'streak', t: 'seconds' }),
-    R = rng('sort' + ctx.seed);
-  ctx.root.prepend(c);
+  const R = rng('sort' + ctx.seed),
+    A = board2d(ctx.root),
+    g = A.g,
+    P = pictures(['tubule', 'rbc0', 'rbc1', 'rbc2', ...Object.keys(K)]),
+    H = hud({ sc: 'points', n: `of ${N}` }),
+    note = h('div.order', { 'aria-live': 'polite', style: { top: `calc(${ctx.top}px + var(--st))` } }, h('b'), h('span')),
+    tell = teller(ctx.root, { bottom: 'calc(102px + var(--sb))' }),
+    layer = h('div', { style: { position: 'absolute', inset: 0, 'pointer-events': 'none', 'z-index': 5 } }),
+    press = up => e => {
+      e.preventDefault();
+      decide(up);
+    },
+    bK = h('button', { type: 'button', style: { background: '#b3281a' } }, h('span', 'Keep'), h('small', 'back into the blood')),
+    bL = h('button', { type: 'button', style: { background: '#8a6a08' } }, h('span', 'Lose'), h('small', 'out with the urine')),
+    two = h('div.two', bK, bL);
+  bK.addEventListener('pointerdown', press(true));
+  bL.addEventListener('pointerdown', press(false));
+  for (const [b, up] of [
+    [bK, true],
+    [bL, false],
+  ])
+    b.addEventListener('click', e => e.detail === 0 && decide(up)); // keyboard and screen readers
   ctx.hud.prepend(H);
-  const note = h(
-    'div',
-    {
-      'aria-live': 'polite',
-      style: {
-        position: 'absolute',
-        left: '16px',
-        right: '16px',
-        top: `calc(${ctx.room ? 112 : 84}px + var(--st))`,
-        'text-align': 'center',
-        'z-index': 4,
-        'pointer-events': 'none',
-        display: 'grid',
-        gap: '3px',
-      },
-    },
-    h('b', { style: { font: '800 23px/1.1 var(--disp)', color: 'var(--fat)' } }),
-    h('span', { style: { 'font-size': '16px' } }),
-  );
-  ctx.root.append(note);
-  let W = 0,
-    Hh = 0,
-    D = 1;
-  const size = () => {
-      W = ctx.root.clientWidth;
-      Hh = ctx.root.clientHeight;
-      D = Math.min(2, devicePixelRatio || 1);
-      c.width = W * D;
-      c.height = Hh * D;
-    },
-    ro = new ResizeObserver(size);
-  ro.observe(ctx.root);
-  size();
-  const TOTAL = 84,
-    WL = 14;
-  let t = 0,
-    next = 0.5,
-    list = [],
+  ctx.root.append(note, layer, two);
+  const queue = WAVES.flatMap(([, , l], w) => (w ? shuffle(l, R) : l).map(k => ({ k, w })));
+  let i = -1,
+    wave = -1,
     score = 0,
-    streak = 0,
-    best = 0,
     right = 0,
-    wrong = 0,
-    w = -1,
+    t = 0,
     over = false,
-    pops = [],
-    shake = 0,
-    cells = Array.from({ length: 26 }, () => ({ x: R(), y: R(), a: R() * 6, v: 0.6 + R() * 0.5 })),
-    miss = {};
-  const top = () => Hh * 0.335,
-    bot = () => Hh * 0.78,
-    keep = k => {
-      const f = WAVES[w][3].flip;
-      return f === k ? 0 : K[k][2];
-    };
-  const pop = (x, y, s, col) => pops.push({ x, y, s, col, l: 1 });
-  const judge = (m, up) => {
-    const ok = !!keep(m.k) === up,
-      d = WAVES[w][3][m.k] || 1;
-    m.out = up ? -1 : 1;
+    cur = null,
+    hold = 0,
+    gone = [],
+    glow = { l: 0, r: 0 },
+    lost = {},
+    kept = {},
+    last = -9;
+  const cells = Array.from({ length: 22 }, (_, j) => ({ x: 0.12 + R() * 0.7, y: R(), v: 0.05 + R() * 0.05, p: j % 3, a: R() * 6, w: R() - 0.5 })),
+    drops = Array.from({ length: 34 }, () => ({ x: R(), y: R(), r: 1 + R() * 2.6, v: 0.05 + R() * 0.07 }));
+  /* where things are: the wall with its capillary on the left, a thin slice of the far wall on the right */
+  const L = () => Math.min(A.w * 0.4, 236),
+    W2 = () => L() * 0.27,
+    mid = () => (L() + A.w - W2()) / 2,
+    yc = () => A.h * 0.52,
+    keep = q => WAVES[q.w][3][q.k]?.[0] ?? K[q.k][2],
+    why = q => WAVES[q.w][3][q.k]?.[1] ?? K[q.k][3],
+    limit = () => (ctx.first && i < 2 ? 1e9 : 6.4 - 3 * (i / N));
+  const next = () => {
+    i++;
+    if (i >= N) return end();
+    const q = queue[i];
+    cur = { ...q, t: 0, x: 0, y: -0.34, dx: 0 };
+    if (q.w !== wave) {
+      wave = q.w;
+      note.children[0].textContent = WAVES[wave][0];
+      note.children[1].textContent = WAVES[wave][1];
+      note.animate?.([{ transform: 'scale(1.06)', background: '#d79a16' }, { transform: 'none' }], 500);
+      if (i) {
+        snd.alarm();
+        hold = 1.1; // time to read the new order
+      }
+    }
+    ctx.probe?.(!!keep(q));
+    if (ctx.first && i === 0) tell.say('info', 'Glucose is fuel', 'Send it left, back into the blood. Swipe it, or press Keep.');
+    if (ctx.first && i === 1) tell.say('info', 'Urea is waste', 'Send it right, out with the urine.');
+  };
+  const decide = (up, late) => {
+    if (!cur || over || !ctx.go() || cur.y < -0.2 || hold > 0) return;
+    const q = cur,
+      ok = !!keep(q) === up,
+      p = ok ? 15 + Math.round(10 * clamp(1 - (q.t - 0.7) / 3.4, 0, 1)) : 0;
+    if (ok && late) {
+      cur = null; // it left by itself: no harm done, but no points either
+      gone.push({ ...q, up, ok, a: 1, sx: mid() + q.dx, sy: yc() + q.y * A.h, u: 0 });
+      tell.say(
+        'info',
+        'Too slow',
+        `The stream took the ${K[q.k][0].toLowerCase().replace(/^a /, '')} away. It should leave, but you have to say so.`,
+      );
+      last = t;
+      ctx.tick(score, { p: i + 1 }, true);
+      setTimeout(() => !over && !cur && next(), 130);
+      return;
+    }
+    cur = null;
+    gone.push({ ...q, up, ok, a: 1, sx: mid() + q.dx, sy: yc() + q.y * A.h, u: 0 });
+    (up ? kept : lost)[q.k] = ((up ? kept : lost)[q.k] || 0) + (ok ? 0 : 1);
     if (ok) {
       right++;
-      streak++;
-      best = Math.max(best, streak);
-      const p = (10 + Math.min(20, Math.floor(streak / 5) * 2)) * d;
-      score += p;
-      pop(m.x, m.y, '+' + p, '#8fe3a8');
-      snd.tone(up ? 620 + Math.min(12, streak) * 28 : 330 + Math.min(12, streak) * 18, 0.07, 0.1, 'triangle');
+      score += ctx.first && i < 2 ? EACH : p;
+      pop(layer, (ctx.root.clientWidth - A.w) / 2 + mid(), yc() - 70, '+' + (ctx.first && i < 2 ? EACH : p));
+      snd.tone(up ? 640 : 380, 0.08, 0.12, 'triangle');
+      glow[up ? 'l' : 'r'] = 1;
+      if (ctx.first && i < 2) tell.hide();
     } else {
-      wrong++;
-      streak = 0;
-      score = Math.max(0, score - 12 * d);
-      miss[m.k] = (miss[m.k] || 0) + 1;
-      pop(m.x, m.y, up ? `${K[m.k][0]} is waste` : `${K[m.k][0]} is needed`, '#ffb09f');
-      shake = 0.25;
       snd.bad();
       snd.buzz(40);
+      last = t;
+      tell.say('no', up ? `${K[q.k][0]} should leave` : `${K[q.k][0]} should stay`, why(q));
+      ctx.miss(`${K[q.k][0]}: ${keep(q) ? 'keep it' : 'let it go'}`, why(q), 'kidney');
+      hold = 1.5; // time to read why
     }
+    ctx.tick(score, { p: i + 1 }, true);
+    setTimeout(() => !over && !cur && next(), ok ? 130 : 60);
   };
+  const end = () => {
+    if (over) return;
+    over = true;
+    const L2 = [];
+    if (lost.glu) L2.push('The urine test finds sugar. A doctor would think of diabetes.');
+    if (lost.prot) L2.push('The urine test finds protein. That is a sign of a tired kidney.');
+    if (kept.k) L2.push('Potassium stayed high. The heart does not like that.');
+    if (kept.urea || kept.crea) L2.push('Waste went back into the blood, as it does when kidneys fail.');
+    if (lost.h2o && L2.length < 2) L2.push('Water was lost in the hot sun. This patient is thirsty.');
+    ctx.finish({
+      score,
+      lines: [
+        `${right} of ${N} right. Your kidneys do this all day, 180 litres of it.`,
+        ...(L2.length ? L2.slice(0, 2) : ['The urine test is perfect: no sugar, no protein.']),
+      ],
+    });
+  };
+  /* swipe: the thing follows the finger */
   let drag = null;
-  const near = (x, y) =>
-      list
-        .filter(m => !m.out)
-        .map(m => [Math.hypot(m.x - x, m.y - y), m])
-        .sort((a, b) => a[0] - b[0])[0],
-    down = e => {
-      if (e.target.closest('button,a') || over) return;
-      const b = c.getBoundingClientRect(),
-        x = e.clientX - b.left,
-        y = e.clientY - b.top,
-        n = near(x, y);
-      if (n && n[0] < 74) drag = { m: n[1], y, x };
+  const down = e => {
+      if (e.target.closest('button,a') || !cur) return;
+      drag = { x: e.clientX, id: i };
     },
     move = e => {
-      if (!drag) return;
-      const b = c.getBoundingClientRect(),
-        y = e.clientY - b.top,
-        d = y - drag.y;
-      drag.m.dy = d * 0.8;
-      if (Math.abs(d) > 34) {
-        const m = drag.m;
+      if (!drag || !cur || drag.id !== i) return;
+      cur.dx = e.clientX - drag.x;
+      if (Math.abs(cur.dx) > 62) {
+        const up = cur.dx < 0;
         drag = null;
-        if (!m.out) judge(m, d < 0);
+        decide(up);
       }
     },
     up = () => {
-      if (drag) drag.m.dy = 0;
       drag = null;
+      if (cur) cur.dx = 0;
+    },
+    kd = e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      if (!e.repeat) decide(e.key === 'ArrowLeft');
     };
   ctx.root.addEventListener('pointerdown', down);
   ctx.root.addEventListener('pointermove', move);
   addEventListener('pointerup', up);
-  const kd = e => {
-    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    e.preventDefault();
-    const m = list.filter(m => !m.out).sort((a, b) => b.x - a.x)[0];
-    if (m) judge(m, e.key === 'ArrowUp');
-  };
+  addEventListener('pointercancel', up);
   addEventListener('keydown', kd);
-  const ball = (x, y, r, col, a = 1) => {
-      g.globalAlpha = a;
-      const q = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-      q.addColorStop(0, '#ffffff');
-      q.addColorStop(0.28, col);
-      q.addColorStop(1, shade(col, 0.42));
-      g.fillStyle = q;
-      g.beginPath();
-      g.arc(x, y, r, 0, 7);
-      g.fill();
-      g.globalAlpha = 1;
-    },
-    SH = {},
-    shade = (c, k) =>
-      (SH[c + k] ||=
-        '#' +
-        [1, 3, 5]
-          .map(i =>
-            Math.round(parseInt(c.slice(i, i + 2), 16) * k)
-              .toString(16)
-              .padStart(2, '0'),
-          )
-          .join(''));
-  const scene = () => {
-    const T = top(),
-      B = bot(),
-      q = g.createLinearGradient(0, 0, 0, T);
-    q.addColorStop(0, '#4a0d0c');
-    q.addColorStop(0.7, '#8f1f18');
-    q.addColorStop(1, '#5e1512');
+  const img = (n, x, y, s, a = 1, rot = 0) => {
+    if (!ready(P[n]) || s <= 0) return;
+    g.save();
+    g.globalAlpha *= a;
+    g.translate(x, y);
+    if (rot) g.rotate(rot);
+    g.drawImage(P[n], -s / 2, -s / 2, s, s);
+    g.restore();
+  };
+  const backdrop = g => {
+    const l = L(),
+      w2 = W2(),
+      { w, h: hh } = A,
+      q = g.createLinearGradient(0, 0, 0, hh);
+    q.addColorStop(0, '#0b4f55');
+    q.addColorStop(0.5, '#0e6a63');
+    q.addColorStop(0.8, '#7d6a14');
+    q.addColorStop(1, '#a97f0c');
     g.fillStyle = q;
-    g.fillRect(0, 0, W, T);
-    cells.forEach(p => {
-      p.x += p.v * 0.0016;
-      if (p.x > 1.08) p.x = -0.08;
-      const x = p.x * W,
-        y = T * (0.28 + p.y * 0.5);
+    g.fillRect(0, 0, w, hh);
+    if (!ready(P.tubule)) return;
+    const iw = P.tubule.naturalWidth,
+      th = l * 2;
+    for (let y = 0; y < hh; y += th) {
+      g.drawImage(P.tubule, 0, y, l + 0.5, th + 0.5);
       g.save();
-      g.translate(x, y);
-      g.rotate(p.a + t * 0.5 * p.v);
-      g.scale(1, 0.55);
-      const r = g.createRadialGradient(0, 0, 2, 0, 0, 17);
-      r.addColorStop(0, '#9c1f17');
-      r.addColorStop(0.6, '#d8392a');
-      r.addColorStop(1, '#8c1912');
-      g.fillStyle = r;
-      g.beginPath();
-      g.arc(0, 0, 17, 0, 7);
-      g.fill();
+      g.translate(w, y);
+      g.scale(-1, 1);
+      g.drawImage(P.tubule, iw * 0.73, 0, iw * 0.27, iw * 2, 0, 0, w2, th + 0.5);
       g.restore();
-    });
-    const cw = 62,
-      wall = (y, h0, flip) => {
-        for (let i = -1; i < W / cw + 1; i++) {
-          const x = i * cw,
-            l = g.createLinearGradient(0, y, 0, y + h0);
-          l.addColorStop(flip ? 1 : 0, '#a8622e');
-          l.addColorStop(flip ? 0 : 1, '#e7ae73');
-          g.fillStyle = l;
-          g.beginPath();
-          g.roundRect(x + 1.5, y, cw - 3, h0, 9);
-          g.fill();
-          ball(x + cw / 2, y + h0 * 0.52, 8.5, '#8a5fb0');
-          g.strokeStyle = '#f7d6a8';
-          g.lineWidth = 2;
-          g.beginPath();
-          for (let j = 4; j < cw - 4; j += 5) {
-            const yy = flip ? y : y + h0;
-            g.moveTo(x + j, yy);
-            g.lineTo(x + j + Math.sin(t * 2 + x + j) * 1.2, yy + (flip ? -7 : 7));
-          }
-          g.stroke();
-        }
-      };
-    const l = g.createLinearGradient(0, T, 0, B);
-    l.addColorStop(0, '#0b625c');
-    l.addColorStop(0.5, '#0f7a72');
-    l.addColorStop(1, '#0a5752');
-    g.fillStyle = l;
-    g.fillRect(0, T, W, B - T);
-    wall(T - 34, 40, false);
-    wall(B - 6, 36, true);
-    const u = g.createLinearGradient(0, B + 20, 0, Hh);
-    u.addColorStop(0, '#b98d16');
-    u.addColorStop(1, '#6d5106');
-    g.fillStyle = u;
-    g.fillRect(0, B + 30, W, Hh);
-    g.fillStyle = '#fff';
-    g.font = '700 17px Hyper, system-ui';
-    g.textAlign = 'left';
-    if (t < WL) {
-      g.globalAlpha = Math.min(1, WL - t) * 0.95;
-      if (T > 210) g.fillText('Swipe up: back to the blood', 16, T - 46);
-      g.fillText('Swipe down: into the urine', 16, Math.min(Hh - 16, B + 54));
-      g.globalAlpha = 1;
     }
+  };
+  const scene = dt => {
+    const l = L(),
+      w2 = W2(),
+      { w, h: hh } = A;
+    A.still(backdrop, ready(P.tubule));
+    if (glow.r > 0) {
+      const f = g.createLinearGradient(0, hh * 0.4, 0, hh);
+      f.addColorStop(0, 'rgba(255,214,90,0)');
+      f.addColorStop(1, `rgba(255,214,90,${glow.r * 0.45})`);
+      g.fillStyle = f;
+      g.fillRect(l, hh * 0.4, w - l - w2, hh * 0.6);
+    }
+    g.fillStyle = '#dff7ef';
+    g.globalAlpha = 0.28;
+    for (const b of drops) {
+      b.y += b.v * dt;
+      if (b.y > 1.02) b.y = -0.02;
+      g.beginPath();
+      g.arc(l + 6 + b.x * (w - l - w2 - 12), b.y * hh, b.r, 0, 7);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    for (const c of cells) {
+      c.y -= c.v * dt * 1.6;
+      if (c.y < -0.08) c.y = 1.08;
+      img('rbc' + c.p, l * 0.42 * c.x + 4, c.y * hh, l * 0.19, 0.95, c.a + t * c.w);
+    }
+    if (glow.l > 0) {
+      const f = g.createLinearGradient(0, 0, l, 0);
+      f.addColorStop(0, `rgba(255,120,90,${glow.l * 0.4})`);
+      f.addColorStop(1, 'rgba(255,120,90,0)');
+      g.fillStyle = f;
+      g.fillRect(0, 0, l, hh);
+    }
+    glow.l = Math.max(0, glow.l - dt * 2.4);
+    glow.r = Math.max(0, glow.r - dt * 2.4);
+  };
+  const label = (s, x, y, size, col = '#fff', font = 'Gabarito', wt = 700) => {
+    g.font = `${wt} ${size}px ${font}, system-ui, sans-serif`;
+    g.textAlign = 'center';
+    g.lineJoin = 'round';
+    g.strokeStyle = '#022c2cd0';
+    g.lineWidth = 5;
+    g.strokeText(s, x, y);
+    g.fillStyle = col;
+    g.fillText(s, x, y);
+  };
+  const wrap = (s, max, size) => {
+    g.font = `400 ${size}px Hyper, system-ui, sans-serif`;
+    const o = [''];
+    for (const w of s.split(' ')) {
+      const n = o.length - 1;
+      if (o[n] && g.measureText(o[n] + ' ' + w).width > max) o.push(w);
+      else o[n] += (o[n] ? ' ' : '') + w;
+    }
+    return o;
   };
   const stop = frame(dt => {
     if (over) return;
-    if (ctx.go()) t += dt;
-    const nw = Math.min(WAVES.length - 1, Math.floor(t / WL));
-    if (nw !== w) {
-      w = nw;
-      note.children[0].textContent = WAVES[w][0];
-      note.children[1].textContent = WAVES[w][1];
-      snd.alarm();
+    if (ctx.go()) {
+      t += dt;
+      if (!cur && i < 0) next();
+      if (hold > 0) hold -= dt;
     }
-    if (ctx.go() && t > next && t < TOTAL - 3) {
-      const P = WAVES[w][2],
-        k = P[Math.floor(R() * P.length)];
-      next = t + clamp(1.18 - t * 0.0085, 0.46, 1.2) * (0.75 + R() * 0.5);
-      list.push({ k, x: -34, y0: top() + 46 + R() * (bot() - top() - 92), y: 0, dy: 0, ph: R() * 6, r: K[k][3] * clamp(W / 420, 0.92, 1.25) });
+    if (last > 0 && t - last > 3) {
+      last = -9;
+      tell.hide();
     }
-    const sp = W * (0.155 + t * 0.0011);
-    g.setTransform(D, 0, 0, D, 0, 0);
-    shake = Math.max(0, shake - dt);
-    if (shake) g.translate(Math.sin(t * 90) * 5 * shake * 4, 0);
-    scene();
-    for (const m of list) {
-      if (m.out) {
-        m.y += m.out * dt * 620;
-        m.a = (m.a ?? 1) - dt * 1.5;
-      } else {
-        m.x += sp * dt;
-        m.y = m.y0 + Math.sin(t * 1.6 + m.ph) * 9 + (m.dy || 0);
-        if (m.x > W + 30) {
-          judge(m, false);
-          m.x = W - 60;
-        }
+    g.setTransform(A.d, 0, 0, A.d, 0, 0);
+    scene(dt);
+    const x = mid(),
+      y0 = yc(),
+      S = Math.min(148, (A.w - L() - W2()) * 0.62);
+    /* what comes after this one */
+    for (let k = 2; k >= 1; k--) {
+      const q = queue[Math.max(0, i) + k];
+      if (q && (queue[Math.max(0, i)].w === q.w || k > 1))
+        img(q.k, x + Math.sin(t * 0.8 + k * 2) * 12, y0 - A.h * (0.13 + k * 0.085) - S * 0.2, S * (0.42 - k * 0.09), 0.5 - k * 0.1);
+    }
+    if (cur) {
+      cur.y += (0 - cur.y) * (1 - Math.exp(-dt * 7));
+      if (hold <= 0 && cur.y > -0.05 && ctx.go()) cur.t += dt;
+      const left = clamp(1 - cur.t / limit(), 0, 1),
+        cx = x + cur.dx,
+        cy = y0 + cur.y * A.h + Math.sin(t * 2) * 4;
+      g.strokeStyle = left < 0.3 ? '#ff7a62' : '#ffffffb0';
+      g.lineWidth = 5;
+      g.lineCap = 'round';
+      g.globalAlpha = 0.9;
+      if (limit() < 1e8) {
+        g.beginPath();
+        g.arc(cx, cy, S * 0.6, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2);
+        g.stroke();
       }
-      const a = clamp(m.a ?? 1, 0, 1);
-      g.globalAlpha = 0.28 * a;
-      g.fillStyle = '#022';
-      g.beginPath();
-      g.ellipse(m.x + 5, m.y + m.r * 0.95, m.r * 0.8, m.r * 0.25, 0, 0, 7);
-      g.fill();
-      if (m.k === 'h2o') {
-        ball(m.x - m.r * 0.62, m.y + m.r * 0.5, m.r * 0.48, '#e9f6ff', a);
-        ball(m.x + m.r * 0.62, m.y + m.r * 0.5, m.r * 0.48, '#e9f6ff', a);
+      g.globalAlpha = 1;
+      img(cur.k, cx, cy, S, 1, cur.dx * 0.002);
+      label(K[cur.k][0], x, y0 + S * 0.6 + 34, 25);
+      wrap(K[cur.k][1], A.w - L() - W2() + 26, 16.5).forEach((s, j) => label(s, x, y0 + S * 0.6 + 58 + j * 20, 16.5, '#fff3cf', 'Hyper', 400));
+      if (ctx.first && i < 2) {
+        const f = (t * 1.1) % 1,
+          d = i ? 1 : -1;
+        g.globalAlpha = Math.sin(f * Math.PI);
+        label(d < 0 ? '←' : '→', x + d * (S * 0.7 + f * 34), cy + 12, 44, '#ffc94a');
+        g.globalAlpha = 1;
       }
-      ball(m.x, m.y, m.r, K[m.k][1], a);
-      g.globalAlpha = a;
-      g.fillStyle = '#fff';
-      g.strokeStyle = '#022c2c';
-      g.lineWidth = 4;
-      g.lineJoin = 'round';
-      g.font = '700 15px Hyper, system-ui';
-      g.textAlign = 'center';
-      g.strokeText(K[m.k][0], m.x, m.y + m.r + 16);
-      g.fillText(K[m.k][0], m.x, m.y + m.r + 16);
-      g.globalAlpha = 1;
+      if (cur.t > limit()) decide(false, true); // too late: the stream takes it along
     }
-    list = list.filter(m => (m.a ?? 1) > 0);
-    pops = pops.filter(p => (p.l -= dt * 1.1) > 0);
-    pops.forEach(p => {
-      g.globalAlpha = Math.min(1, p.l * 2);
-      g.fillStyle = p.col;
-      g.strokeStyle = '#022c2c';
-      g.lineWidth = 4;
-      g.font = '800 19px Gabarito, system-ui';
-      g.textAlign = 'center';
-      const x = clamp(p.x, 80, W - 80);
-      g.strokeText(p.s, x, p.y - 40 - (1 - p.l) * 34);
-      g.fillText(p.s, x, p.y - 40 - (1 - p.l) * 34);
-      g.globalAlpha = 1;
-    });
-    ctx.tick(Math.round(score), { p: right });
-    H.set({ sc: Math.round(score), st: streak, t: Math.max(0, Math.ceil(TOTAL - t)) });
-    if (t >= TOTAL) {
-      over = true;
-      const m = Object.entries(miss).sort((a, b) => b[1] - a[1])[0];
-      ctx.finish({
-        score: Math.round(score),
-        lines: [
-          `${right} right, ${wrong} wrong, longest streak ${best}`,
-          m ? `Trickiest for you: ${K[m[0]][0]}. ${K[m[0]][4]}` : 'A perfect kidney.',
-        ],
-      });
+    /* on their way: through the wall into the blood, or down with the stream */
+    gone = gone.filter(q => (q.u += dt * (q.up ? 1.7 : 1.9)) < 1.6);
+    for (const q of gone) {
+      const u = Math.min(1, q.u),
+        e = u * u * (3 - 2 * u),
+        gx = q.up ? q.sx + (L() * 0.22 - q.sx) * e : q.sx + (A.w - W2() - S * 0.3 - q.sx) * e * 0.5,
+        gy = q.up ? q.sy - Math.max(0, q.u - 1) * A.h * 0.5 : q.sy + (A.h - q.sy) * e;
+      img(q.k, gx, gy, S * (1 - 0.62 * e), clamp(1.6 - q.u, 0, 1) * (q.ok ? 1 : 0.75), e * (q.up ? -0.8 : 0.8));
     }
+    H.set({ sc: score, n: Math.min(N, i + 1) });
+    ctx.tick(score, { p: i });
   });
   return () => {
     over = true;
     stop();
-    ro.disconnect();
     ctx.root.removeEventListener('pointerdown', down);
     ctx.root.removeEventListener('pointermove', move);
     removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', up);
     removeEventListener('keydown', kd);
-    c.remove();
-    note.remove();
-    H.remove();
+    A.off();
+    [note, layer, two, tell.el, H].forEach(e => e.remove());
   };
 }

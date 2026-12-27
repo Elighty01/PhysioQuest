@@ -5,20 +5,20 @@ import { card, nextLesson } from './body.js';
 import { LABS } from '../labs/index.js';
 import { GAMES } from '../games/index.js';
 export const LINK = {
-    cells: ['membrane', 'hunt'],
-    nerve: ['ap', 'spark'],
-    muscle: ['muscle', 'spark'],
-    brain: ['self', 'hunt'],
+    cells: ['membrane', 'chain'],
+    nerve: ['ap', 'pilot'],
+    muscle: ['muscle', 'build'],
+    brain: ['self', 'rescue'],
     senses: ['self', 'hunt'],
-    hormones: ['glucose', 'codeblue'],
-    blood: ['oxygen', 'rush'],
-    heart: ['heart', 'rush'],
-    vessels: ['pressure', 'codeblue'],
-    lungs: ['spiro', 'rush'],
+    hormones: ['glucose', 'pilot'],
+    blood: ['oxygen', 'guard'],
+    heart: ['heart', 'route'],
+    vessels: ['pressure', 'route'],
+    lungs: ['spiro', 'route'],
     kidney: ['nephron', 'sort'],
-    gut: ['glucose', 'hunt'],
-    life: ['cycle', 'quiz'],
-    whole: ['acid', 'codeblue'],
+    gut: ['glucose', 'build'],
+    life: ['cycle', 'chain'],
+    whole: ['acid', 'rescue'],
   },
   MORE = { heart: ['ecg', 'listen'], lungs: ['oxygen'], kidney: ['acid'] };
 export async function view(r) {
@@ -124,7 +124,7 @@ async function modulePage(id) {
                 h('p', q ? `Best so far: ${Math.round(q.best * 100)}%` : 'Ten questions, mixed from all four lessons.'),
               ),
               labs.map(x => h('a.tile', { href: '#lab-' + x }, icon('labs', 34), h('h3', LABS[x].title), h('p', LABS[x].sub))),
-              GAMES[game] && h('a.tile', { href: '#g-' + game }, icon('play', 34), h('h3', GAMES[game].title), h('p', GAMES[game].sub)),
+              GAMES[game] && h('a.tile', { href: '#g-' + game }, icon('play', 34), h('h3', GAMES[game].title), h('p', GAMES[game].goal)),
               h(
                 'a.tile',
                 { href: '#s-' + id },

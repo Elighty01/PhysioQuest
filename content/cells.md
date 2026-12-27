@@ -5,7 +5,7 @@
 - Follow a signal from a receptor to a change inside the cell
 
 == balance | Keep it steady | 8 | body
-> You can sit in a sauna or a cold room, and your core stays within half a degree of 37 °C. Who is holding the dial?
+> You walk from the midday heat into a cold room, and your core stays within half a degree of 37 °C. Who is holding the dial?
 @ home | live beat=68 breathe=13
 ## One small sea, carefully kept
 Your cells are fussy. They work only if the fluid around them has the right temperature, acidity, salt, sugar and oxygen. That fluid is the [[internal environment]], and keeping it steady while the world outside changes is called [[homeostasis]].
@@ -30,7 +30,7 @@ You set 24 °C. The room warms, the sensor notices, the cooler comes on, the roo
 @ kidneys | hide stomach small_intestine large_intestine spleen muscles nerves | focus pancreas kidney_l kidney_r liver | labels pancreas kidney_l liver
 ## Steady does not mean still
 Nothing is held at one exact number. Blood sugar rises after a meal and falls overnight. Body temperature is about half a degree lower at dawn than in the evening. A healthy value wanders gently around its set point, like a cyclist who stays upright by constantly making small corrections.
-@ belly | focus pelvis | nodim
+@ repro:home | live endo=1 | focus cervix uterus | labels cervix uterus
 ## When the loop feeds itself
 Sometimes the body wants a runaway reaction. In [[positive feedback]] the response makes the change bigger. In labour, the baby’s head stretches the cervix, stretch releases oxytocin, oxytocin strengthens contractions, and the head pushes harder. It ends only when the baby is born. Blood clotting and the upstroke of a nerve impulse work the same way: fast, and with a clear finish.
 * Numbers your body defends
@@ -157,7 +157,7 @@ A chloride channel called CFTR is missing or faulty. Chloride cannot leave the c
 x “Diffusion stops when the two sides are equal”
 Molecules never stop moving. At equilibrium just as many go left as right. The net movement is zero, not the movement.
 ^ Fick’s law, and why your lungs are so wrinkled
-Rate of diffusion = permeability × area × concentration difference ÷ thickness. To move more, use a larger area, a thinner wall or a steeper gradient. Alveoli, villi and capillaries are three separate inventions of the same idea.
+Rate of diffusion = how easily the substance passes × area × concentration difference ÷ thickness. To move more, use a larger area, a thinner wall or a steeper gradient. Alveoli, villi and capillaries are three separate inventions of the same idea.
 ?tap pump | Tap the protein that spends ATP to move ions uphill.
 : The sodium–potassium pump: 3 sodium out, 2 potassium in.
 ? You double the glucose outside a cell, but uptake does not change. Why?

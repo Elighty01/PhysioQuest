@@ -197,6 +197,27 @@ export function ask(title, text, yes = 'Yes', no = 'Cancel') {
     );
   });
 }
+/* hand a file to the reader: on Claude through its own dialog, elsewhere as an ordinary download */
+export async function download(name, data, type) {
+  const b = data instanceof Blob ? data : new Blob([data], { type });
+  if (!window.claude) {
+    const a = h('a', { href: URL.createObjectURL(b), download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    return true;
+  }
+  const d = await window.claude.use('downloads').catch(() => null);
+  try {
+    if (!d) throw { code: 'unavailable' };
+    await d.save({ filename: name, data: b });
+    toast('Saved');
+    return true;
+  } catch (e) {
+    if (e?.code !== 'declined') toast('Saving files is switched off here');
+    return e?.code === 'declined';
+  }
+}
 /* rich text for course prose: **bold**, *italic*, [[key term]]; everything else is escaped */
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const rich = s =>
@@ -227,7 +248,7 @@ export const AV = [
   ['#6a8d2f', 'body'],
 ];
 export const face = (p, s = 34) => {
-  const [c, i] = AV[Math.abs(Math.trunc(+p?.a) || 0) % AV.length];
+  const [c, i] = AV[Math.abs(Math.trunc(+p?.a)) % AV.length || 0];
   return h('span.face', { style: { '--c': c, '--s': s + 'px' }, title: p?.n || '' }, icon(i, s * 0.58));
 };
 export function fmtTime(s) {

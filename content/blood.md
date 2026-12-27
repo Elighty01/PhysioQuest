@@ -210,7 +210,8 @@ Tolerance is learned: T cells that attack your own body are deleted in the thymu
 - stays in the blood for years and kills the germ as soon as it arrives
 - raises your temperature a little, so that the germ can no longer grow
 : You train the detectives with a photo instead of a robbery.
-$ game rush Ride through the circulation as a red cell
+$ game route Ride through heart and lungs as a red cell
+$ game guard Defend a cut with the right white cells
 % recap
 - Barriers, then fast innate cells, then exact adaptive cells.
 - Inflammation is help arriving.

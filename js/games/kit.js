@@ -1,14 +1,16 @@
 // Games borrow the theatre’s WebGL canvas for scenes of their own.
 import { stage, THREE, U } from '../stage.js';
-import { h, clamp } from '../ui.js';
+import { state3d } from '../content.js';
+import { h, clamp, icon, chip } from '../ui.js';
 export { THREE, U, stage };
-export function arena(root, { fov = 64, far = 260, bg = 0x1c0505 } = {}) {
+export function arena(root, { fov = 64, far = 260, bg = 0x1c0505, label = 'The game' } = {}) {
   if (!stage.init()) return null;
   stage.host && stage.unmount(stage.host);
   root.prepend(stage.box);
   stage.setTags([]);
   stage.ctl.enabled = false;
   stage.canvas.style.touchAction = 'none';
+  stage.canvas.setAttribute('aria-label', label);
   stage.box.classList.remove('busy');
   const old = { k: U.uKey.value.clone() };
   const scene = new THREE.Scene();
@@ -161,5 +163,158 @@ export function frame(fn) {
     on = false;
     cancelAnimationFrame(r);
   };
+}
+/* one line after every move: right or wrong, and why */
+export function teller(root, css) {
+  const e = h('div.verdict', { 'aria-live': 'polite', hidden: true, style: css });
+  root.append(e);
+  return {
+    el: e,
+    say(kind, head, text) {
+      e.hidden = false;
+      e.className = 'verdict ' + kind;
+      e.replaceChildren(icon({ ok: 'check', no: 'close' }[kind] || 'bulb', 26), h('span', h('b', head), text ? h('span', text) : ''));
+      e.animate?.(
+        [
+          { transform: 'translateY(12px)', opacity: 0 },
+          { transform: 'none', opacity: 1 },
+        ],
+        180,
+      );
+      root.style.setProperty('--say', e.offsetHeight + 'px'); // so that other things can make room
+    },
+    hide() {
+      e.hidden = true;
+      root.style.setProperty('--say', '0px');
+    },
+  };
+}
+/* points that rise from where they were won */
+export function pop(layer, x, y, text, color = '#8fe3a8') {
+  const e = h('div.pop', { style: { left: x + 'px', top: y + 'px', color } }, text);
+  layer.append(e);
+  const a = e.animate?.(
+    [
+      { transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 },
+      { transform: 'translate(-50%,-90%) scale(1.15)', opacity: 1, offset: 0.25 },
+      { transform: 'translate(-50%,-190%)', opacity: 0 },
+    ],
+    { duration: 1100, easing: 'ease-out' },
+  );
+  if (a) a.onfinish = () => e.remove();
+  else setTimeout(() => e.remove(), 1000);
+}
+/* the 3D model inside a game, or its picture where there is no 3D. Views are written as in the lessons */
+const FLAT = { skinblock: 'skin', body: 'organs' };
+export function theatre(host, opt = {}) {
+  const still = h('img.under', { alt: '' }),
+    art = h('img.art', { alt: '' }),
+    load = h('div.load', h('i')),
+    ok = stage.mount(host, { zoom: false, tagTop: 90, ...opt });
+  host.append(still, art, load);
+  load.style.opacity = art.style.opacity = 0;
+  let tok = 0,
+    shut = false;
+  return {
+    ok,
+    async show(v, more = {}) {
+      if (shut) return false; // the game has been left: the model belongs to another page now
+      const my = ++tok;
+      art.style.opacity = v.art ? 1 : 0;
+      if (v.art) {
+        art.src = `art/${v.art}.webp`;
+        if (ok) stage.box.style.opacity = 0.12;
+        return true;
+      }
+      if (ok) stage.box.style.opacity = 1;
+      const fresh = stage.model?.name !== v.model || !ok;
+      if (fresh) {
+        still.src = `plates/${FLAT[v.model] || v.model}.webp`;
+        still.style.opacity = ok ? 0.4 : 1;
+      }
+      if (!ok) return true;
+      if (fresh) load.style.opacity = 1;
+      const r = await stage.show(v.model, { auto: 0, ...state3d(v), ...more }, p => (load.firstChild.style.width = p * 100 + '%')).catch(() => null);
+      if (my !== tok) return false;
+      load.style.opacity = 0;
+      if (r) still.style.opacity = 0;
+      return !!r;
+    },
+    ahead: m => ok && m && stage.load(m).catch(() => {}),
+    off() {
+      tok++;
+      shut = true;
+      if (ok) stage.box.style.opacity = 1;
+      stage.unmount(host);
+      [still, art, load].forEach(e => e.remove());
+    },
+  };
+}
+/* pictures for the 2D games */
+export function pictures(names) {
+  const o = {};
+  for (const n of names) {
+    o[n] = new Image();
+    o[n].src = `art/${n}.webp`;
+  }
+  return o;
+}
+export const ready = i => i.complete && i.naturalWidth > 0;
+/* a drawing area in the middle of the screen: whole width on a phone, never wider than max */
+export function board2d(root, max = 640) {
+  const c = h('canvas.c2'),
+    g = c.getContext('2d'),
+    b = {
+      c,
+      g,
+      w: 0,
+      h: 0,
+      d: 1,
+      off() {
+        ro.disconnect();
+        c.remove();
+      },
+    },
+    size = () => {
+      b.w = Math.min(root.clientWidth, max);
+      b.h = root.clientHeight;
+      b.d = Math.min(2, devicePixelRatio || 1);
+      c.width = Math.round(b.w * b.d);
+      c.height = Math.round(b.h * b.d);
+      c.style.width = b.w + 'px';
+      g.imageSmoothingQuality = 'high';
+      b.onsize?.();
+    },
+    ro = new ResizeObserver(size),
+    o = document.createElement('canvas');
+  let was = '';
+  /* what does not move is painted once and then only copied; full: all pictures have arrived */
+  b.still = (paint, full, more = '') => {
+    const k = `${c.width}x${c.height} ${more}`;
+    if (k !== was) {
+      o.width = c.width;
+      o.height = c.height;
+      const q = o.getContext('2d');
+      q.setTransform(b.d, 0, 0, b.d, 0, 0);
+      q.imageSmoothingQuality = 'high';
+      paint(q);
+      if (full) was = k;
+    }
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(o, 0, 0);
+    g.restore();
+  };
+  root.prepend(c);
+  ro.observe(root);
+  size();
+  return b;
+}
+/* a row of choices on the first screen of a game */
+export function choices(label, list, get, set) {
+  const row = h('div.scroll.mid', { role: 'group', 'aria-label': label }),
+    paint = () => row.replaceChildren(...list.map(([k, n]) => chip(n, get() === k, () => (set(k), paint()))));
+  paint();
+  return h('div.choices', h('p', label), row);
 }
 export { clamp };

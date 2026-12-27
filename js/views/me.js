@@ -1,9 +1,15 @@
-import { h, icon, btn, chip, face, AV, toast, ask, sheet, S as T, shuffle } from '../ui.js';
+import { h, icon, btn, chip, face, AV, toast, ask, sheet, S as T, shuffle, download } from '../ui.js';
 import { S, save, rank, streak, done, BADGES, today, due, gradeCard, exportData, importData, resetAll } from '../store.js';
 import { MODULES, findQ } from '../content.js';
 import { head } from '../main.js';
-import { onClaude } from '../net.js';
+import { net, board, myName, onClaude } from '../net.js';
+import { record } from '../league.js';
 import * as snd from '../sound.js';
+/* a new name or picture: the room sees it at once, and on Claude the shared table too */
+const tell = () => {
+  net.room?.set({ n: myName().slice(0, 24), a: S.av, rec: record() });
+  if (Object.keys(S.games).length) board.post();
+};
 export async function view(r) {
   return r.v === 'cards' ? cards() : r.v === 'about' ? about() : me();
 }
@@ -32,6 +38,7 @@ function me() {
         S.name = name.value.trim();
         S.nick = !!S.name;
         save();
+        tell();
       };
       box.replaceChildren(
         h(
@@ -61,6 +68,7 @@ function me() {
                     onclick: () => {
                       S.av = i;
                       save();
+                      tell();
                       head();
                       draw();
                     },
@@ -242,7 +250,7 @@ function me() {
             { style: { 'max-width': '62ch' } },
             onClaude
               ? 'Your progress is kept in this browser. When you are signed in on Claude, a private copy follows you to other devices. In a room, people see the name you chose and what you do there. Your best game scores, with that name, are shown to everyone who can open this page.'
-              : 'Your progress is kept only in this browser. Copy a backup to take it to another device. In a room, people see the name you chose and what you do there. Rooms connect browsers directly, so whoever opens a room could also find the internet address of the people who join. Share a room code only with people you know.',
+              : 'Your progress is kept only in this browser. Copy a backup to take it to another device. In a room, people see your name, your picture and your game scores, and their devices remember them for the leaderboard. A challenge or a score link carries the same three things. Rooms connect browsers directly, so whoever opens a room could also find the internet address of the people who join. Share a room code only with people you know.',
           ),
           h(
             'div.row',
@@ -295,7 +303,9 @@ function me() {
                     'Keep it',
                   )
                 ) {
+                  const played = Object.keys(S.games).length;
                   resetAll();
+                  if (played) board.post(); // take the old scores off the shared table as well
                   draw();
                   head();
                 }
@@ -404,21 +414,7 @@ async function certificate() {
             async () => {
               const b = await new Promise(r => c.toBlob(r, 'image/png')),
                 name = 'PhysioQuest certificate.png';
-              if (!window.claude) {
-                const a = h('a', { href: URL.createObjectURL(b), download: name });
-                document.body.append(a);
-                a.click();
-                a.remove();
-                return;
-              }
-              const d = await window.claude.use('downloads').catch(() => null);
-              try {
-                if (!d) throw { code: 'unavailable' };
-                await d.save({ filename: name, data: b });
-                toast('Saved');
-              } catch (e) {
-                if (e?.code !== 'declined') toast('Press and hold the picture to save it');
-              }
+              if (!(await download(name, b))) toast('Press and hold the picture to save it');
             },
             { kind: 'red' },
           ),

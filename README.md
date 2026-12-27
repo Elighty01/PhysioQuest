@@ -1,6 +1,6 @@
 # PhysioQuest
 
-Human physiology in living 3D: 14 modules, 56 lessons, 14 labs, 6 games and live classes.
+Human physiology in living 3D: 14 modules, 56 lessons, 14 labs, 9 games, a leaderboard and live classes.
 It is a static website. There is nothing to build and no server to run.
 
 ## Run it on your computer
@@ -43,6 +43,24 @@ Room codes have six letters, but they are not passwords: anyone who has the code
 people type are seen by everyone in the room. Because browsers connect directly, whoever opens a room could also find the
 internet address of the people who join.
 
+## The leaderboard
+
+Every game gives 0 to 1,000 points. A player's total is the best score of each game added up, for this week or for all time.
+
+- **In a room** the points of every game played together add up live, and the host can end the class with a podium.
+- **On a website** there is no central server. Each device keeps a table of the people it has met: scores are exchanged
+  when people share a room, and when somebody opens a challenge link or a "send my scores" link. A tutor who opens the
+  same class again (the code is remembered) collects everybody's newest scores, hands the class table on to every
+  phone, and can save it as a spreadsheet.
+- **On Claude** the table is kept in the page's own database and shows everyone who can contribute to the page.
+
+Scores are counted on the player's own device, so the table is meant for fun and motivation, not for marks.
+
+## Change the games
+
+The cards of *What Happens Next?* and the cases of *Save the Patient* are plain text too, in `content/chains.md` and
+`content/patients.md`. The first lines of each file explain how a chain or a patient is written.
+
 ## Change the lessons
 
 Each file in `content/` is one module in plain text. Save, reload, done.
@@ -65,14 +83,15 @@ Each file in `content/` is one module in plain text. Save, reload, done.
 
 | Folder | What is in it |
 | --- | --- |
-| `content/` | The course, one text file per module |
+| `content/` | The course, one text file per module, and the texts of two games |
 | `js/stage.js`, `js/models.js`, `js/parts.js` | The 3D theatre, how each model behaves, and the names of its parts |
 | `js/tissue.js` | What muscle, bone, lung, fat and the rest look like close up |
 | `js/explorer.js`, `js/atlas.js` | The layers of the body, the search box, and a line about each of its 1,600 named pieces |
 | `js/labs/`, `js/games/`, `js/views/` | Labs, games and pages |
 | `js/physio.js` | The body simulation, ECG, nerve and gas equations |
-| `js/net.js` | Live rooms and high scores |
+| `js/net.js`, `js/league.js` | Live rooms, and the leaderboard |
 | `models/` | 3D models: a compressed `.glb` inside `.json`, so that every web host serves it. The body comes in four files: the organs first, then bones, muscles and fine vessels |
+| `art/` | Pictures for the 2D games: molecules, white cells, germs, the kidney tubule |
 | `plates/` | Still pictures of the models, for the moment before a model has loaded and for devices without 3D |
 
 ## Please review before teaching with it

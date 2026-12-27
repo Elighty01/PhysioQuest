@@ -1,9 +1,46 @@
 import { h, rng, shuffle, clamp } from '../ui.js';
 import { stage } from '../stage.js';
-import { hud, frame } from './kit.js';
+import { hud, frame, choices } from './kit.js';
 import { BONES, LAYERS, atlas } from '../explorer.js';
 import { partName, partInfo } from '../models.js';
 import * as snd from '../sound.js';
+/* what to look for */
+let mode = 'mix';
+export const setup = () =>
+  choices(
+    'Where do you want to hunt?',
+    [
+      ['mix', 'Everywhere'],
+      ['organs', 'Organs'],
+      ['bones', 'Bones'],
+      ['muscles', 'Muscles'],
+      ['inside', 'Inside organs'],
+    ],
+    () => mode,
+    m => (mode = m),
+  );
+export const opt = () => mode;
+export const MOD = {
+  body: 'whole',
+  'heart-open': 'heart',
+  heart: 'heart',
+  brain: 'brain',
+  kidney: 'kidney',
+  nephron: 'kidney',
+  gut: 'gut',
+  villus: 'gut',
+  ear: 'senses',
+  eye: 'senses',
+  synapse: 'nerve',
+  neuron: 'nerve',
+  cell: 'cells',
+  alveolus: 'lungs',
+  muscle: 'muscle',
+  vessel: 'vessels',
+  repro: 'life',
+  skinblock: 'senses',
+  pituitary: 'hormones',
+};
 /* pieces of the body, by the words in their names: [what to ask for, part, words] */
 const bone = (ask, part, ...like) => ({ ask, part, like }),
   meat = (ask, ...like) => ({ ask, part: 'muscles', like });
@@ -117,13 +154,28 @@ export const SETS = [
 ];
 export function start(ctx) {
   const R = rng('hunt' + ctx.seed),
-    sets = [SETS[0], ATLAS[R() < 0.5 ? 0 : 1], ...shuffle(SETS.slice(1), R).slice(0, 2)],
-    Q = sets.flatMap(s =>
+    inside = shuffle(SETS.slice(1), R),
+    /* which models, and how many finds in each: ten in all */
+    sets = {
+      organs: [[SETS[0], 10]],
+      bones: [[ATLAS[0], 10]],
+      muscles: [[ATLAS[1], 10]],
+      inside: [
+        [inside[0], 4],
+        [inside[1], 3],
+        [inside[2], 3],
+      ],
+    }[ctx.opt] || [
+      [SETS[0], 3],
+      [ATLAS[R() < 0.5 ? 0 : 1], 3],
+      [inside[0], 4],
+    ],
+    Q = sets.flatMap(([s, n]) =>
       shuffle(s[2], R)
-        .slice(0, 3)
-        .map(p => ({ m: s[0], p, st: s[3] || {}, pack: s[4] })),
+        .slice(0, n)
+        .map(p => ({ m: s[0], p, st: s[3] || {}, pack: s[4], zoomed: s === SETS[0] })),
     ),
-    H = hud({ sc: 'points', n: 'target', t: 'seconds' });
+    H = hud({ sc: 'points', n: `of ${Q.length}`, t: 'seconds' });
   ctx.hud.prepend(H);
   const ask = h('div', {
       'aria-live': 'assertive',
@@ -156,7 +208,8 @@ export function start(ctx) {
     ok = false,
     over = false,
     found = 0,
-    lim = 20;
+    hinted = false,
+    lim = 25;
   const name = q => q.p.ask || partName(q.p, q.m),
     is = (q, n, hit) =>
       q.p.like
@@ -170,24 +223,27 @@ export function start(ctx) {
       return A?.describe(q.p.part, stage.model?.parts.get(q.p.part)?.names?.find(x => x.toLowerCase().includes(q.p.like[0])) || '').text || '';
     };
   const next = async () => {
+    if (over) return; // the game was left in the meantime
     i++;
     if (i >= Q.length) {
       over = true;
       ctx.finish({
         score: Math.round(score),
         lines: [
-          `${found} of ${Q.length} found`,
-          found === Q.length ? 'You could find your way round any theatre.' : 'Missed ones are lit up on the model in the lessons.',
+          `${found} of ${Q.length} found.`,
+          found === Q.length
+            ? 'You could find your way round any operating theatre.'
+            : 'Names stick when you have seen them in place. Try the ones you missed on the body page.',
         ],
       });
       return;
     }
     const q = Q[i];
-    ok = false;
+    ok = hinted = false;
     tries = 0;
     a.textContent = 'Loading…';
     sub.textContent = '';
-    await stage.show(q.m, { ...q.st, view: 'home', labels: [], focus: [] }).catch(() => {});
+    await stage.show(q.m, { ...q.st, view: q.zoomed ? 'torso' : 'home', labels: [], focus: [] }).catch(() => {});
     if (q.pack && !over) {
       const got = await stage.pack(q.pack).catch(() => false);
       if (over) return;
@@ -196,7 +252,8 @@ export function start(ctx) {
     }
     if (over) return;
     a.textContent = `Tap: ${name(q)}`;
-    sub.textContent = 'Drag to turn the model.';
+    sub.textContent = 'Drag to turn the model, pinch to come closer.';
+    H.set({ n: i + 1 });
     t = 0;
     ok = true;
   };
@@ -206,18 +263,17 @@ export function start(ctx) {
     if (is(q, n, hit)) {
       ok = false;
       found++;
-      const p = Math.round(clamp(100 - t * 4, 20, 100) * (tries ? 0.6 : 1));
+      const p = Math.max(20, Math.round(100 - 40 * clamp((t - 4) / 16, 0, 1) - tries * 20 - (hinted ? 15 : 0)));
       score += p;
       snd.good();
       stage.set(q.p.like ? { ...q.st, piece: { part: hit.part, i: hit.i }, still: true } : { ...q.st, focus: [n], labels: [n] });
       a.textContent = `+${p}  ${name(q)}`;
       sub.textContent = '';
       tell(q).then(x => !ok && (sub.textContent = x));
-      setTimeout(next, 2100);
+      setTimeout(next, 2600);
     } else {
       tries++;
       snd.bad();
-      score = Math.max(0, score - 8);
       sub.textContent = `That is the ${(q.p.like && hit?.label ? hit.label : partName(n, q.m)).toLowerCase()}.`;
     }
   }
@@ -225,18 +281,24 @@ export function start(ctx) {
     if (over) return;
     if (ctx.go() && ok) {
       t += dt;
+      if (t > 14 && !hinted) {
+        hinted = true; // turn it so that the right side faces you
+        sub.textContent = 'It is on this side now. Look closely.';
+        stage.face(Q[i].p.like ? Q[i].p : { part: Q[i].p });
+      }
       if (t > lim) {
         ok = false;
         snd.bad();
         const q = Q[i];
+        tell(q).then(x => ctx.miss(name(q), x || 'It is lit up on the model.', q.m === 'body' && q.p.part ? 'muscle' : MOD[q.m]));
         stage.set(show(q));
         a.textContent = `Here: ${name(q)}`;
         sub.textContent = '';
         tell(q).then(x => !ok && (sub.textContent = x));
-        setTimeout(next, 2300);
+        setTimeout(next, 3200);
       }
     }
-    H.set({ sc: Math.round(score), n: `${Math.min(i + 1, Q.length)}/${Q.length}`, t: Math.max(0, Math.ceil(lim - t)) });
+    H.set({ sc: Math.round(score), t: Math.max(0, Math.ceil(lim - t)) });
     ctx.tick(Math.round(score), { p: i });
   });
   next();

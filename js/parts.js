@@ -52,12 +52,12 @@ export const PARTS = {
     calyces: ['Calyces', 'Cups that catch urine dripping from the tips of the pyramids.'],
     renal_pelvis: ['Renal pelvis', 'The funnel that gathers urine into the ureter.'],
     ureter: ['Ureter', 'Squeezes urine down to the bladder with waves of muscle.'],
-    renal_artery: ['Renal artery', 'Delivers about a fifth of everything the heart pumps.'],
+    renal_artery: ['Renal artery', 'With its twin it takes about a fifth of everything the heart pumps.'],
     renal_vein: ['Renal vein', 'Takes the cleaned blood away.'],
     sinus_fat: ['Renal sinus fat', 'Padding around the vessels and calyces.'],
   },
   nephron: {
-    glomerulus: ['Glomerulus', 'A knot of leaky capillaries under high pressure. About 180 litres of fluid are filtered here every day.'],
+    glomerulus: ['Glomerulus', 'A knot of leaky capillaries under high pressure. All of yours together filter about 180 litres of fluid a day.'],
     bowman: ['Bowman’s capsule', 'The cup that catches the filtrate.'],
     afferent: ['Afferent arteriole', 'Brings blood in. Widening it raises filtration.'],
     efferent: ['Efferent arteriole', 'Takes blood out. Narrowing it raises pressure in the glomerulus.'],
@@ -224,7 +224,7 @@ export const PARTS = {
   },
   alveolus: {
     airway_muscle: ['Airway smooth muscle', 'Rings of muscle around the smallest airways. In asthma they tighten and the air struggles to get out.'],
-    alveoli: ['Alveoli', 'Around 480 million air sacs with walls thinner than soap film.'],
+    alveoli: ['Alveoli', 'Around 480 million air sacs. Less than a thousandth of a millimetre separates their air from the blood.'],
     bronchiole: ['Bronchiole', 'A tiny airway with muscle but no cartilage.'],
     capillaries_deoxygenated: ['Incoming capillaries', 'Oxygen-poor blood arriving from the pulmonary artery.'],
     capillaries_oxygenated: ['Outgoing capillaries', 'Refreshed blood on its way to the left atrium.'],
@@ -362,7 +362,7 @@ export const PARTS = {
     oesophagus: ['Oesophagus', 'The food pipe.'],
     pancreas: ['Pancreas', 'Digestive juice and insulin from one organ.'],
     spleen: ['Spleen', 'Filters blood and removes old red cells.'],
-    small_intestine: ['Small intestine', 'About 6 metres of absorbing surface.'],
+    small_intestine: ['Small intestine', 'A folded tube several metres long, where nearly all your food is absorbed.'],
     large_intestine: ['Large intestine', 'Reclaims water and houses your bacteria.'],
     kidney_l: ['Left kidney', 'Filters your whole plasma about 60 times a day, with its twin.'],
     kidney_r: ['Right kidney', 'Sits a little lower, under the liver.'],
@@ -371,7 +371,7 @@ export const PARTS = {
     thyroid: ['Thyroid', 'Sets the speed of metabolism.'],
     adrenals: ['Adrenal glands', 'Make adrenaline, cortisol and aldosterone.'],
     pelvis: ['Pelvis', 'Carries your weight and protects the organs inside.'],
-    muscles: ['Skeletal muscle', 'About 40% of body weight, and the biggest source of heat.'],
+    muscles: ['Skeletal muscle', 'About 40% of body weight, and the biggest source of heat as soon as you move.'],
   },
 };
 PARTS['heart-open'] = PARTS.heart;

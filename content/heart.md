@@ -29,7 +29,7 @@ One pump lifts water to a tank on the ground floor next door. The other pushes w
 ## Doors that open one way
 Four [[valves]] keep the traffic moving forwards. They have no muscle of their own. Pressure pushes them open and pressure slams them shut. Between atria and ventricles are the **tricuspid** (right) and **mitral** (left). Thin cords tie their edges to the [[papillary muscles]], which stop them from turning inside out like an umbrella in the wind.
 @ heart:home | live beat=60 | focus coronary_arteries | labels coronary_arteries aorta
-## The heart feeds itself last
+## The heart eats between beats
 The heart cannot use the blood inside its chambers. Its own supply comes through the [[coronary arteries]], the first branches of the aorta. When the muscle squeezes, it pinches them. So the left ventricle is fed mainly while it **relaxes**. A racing heart has less time to eat.
 ?order Follow one red cell from the arm vein to the aorta
 1. Right atrium

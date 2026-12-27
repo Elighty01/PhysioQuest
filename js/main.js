@@ -1,8 +1,10 @@
-// Shell: header, dock and a hash router (#learn, #m-heart, #l-heart-chambers, #lab-ap, #g-rush …)
+// Shell: header, dock and a hash router (#learn, #m-heart, #l-heart-chambers, #lab-ap, #g-route …)
 import { h, $, icon, toast, face, btn, closeSheets } from './ui.js';
 import { S, save, rank, streak, linkCloud, mergeCloud } from './store.js';
 import { stage } from './stage.js';
 import { net, caps, uid } from './net.js';
+import { attend, setAccount, me, counted } from './league.js';
+import { MOVED } from './games/index.js';
 import * as snd from './sound.js';
 import { reader } from './tutor.js';
 const TABS = [
@@ -23,6 +25,9 @@ const V = {
   lab: () => import('./views/labs.js'),
   play: () => import('./views/play.js'),
   g: () => import('./views/play.js'),
+  c: () => import('./views/play.js'), // a challenge: a game with a score to beat
+  ranks: () => import('./views/ranks.js'),
+  t: () => import('./views/ranks.js'), // somebody’s scores, sent as a link
   class: () => import('./views/class.js'),
   me: () => import('./views/me.js'),
   cards: () => import('./views/me.js'),
@@ -32,15 +37,18 @@ export function parseHash(x = location.hash.slice(1) || 'body') {
   try {
     x = decodeURIComponent(x);
   } catch {} // a damaged link
-  const m = x.match(/^(lab|m|l|q|s|g)-(.+)$/);
+  x = x.replace(/[^\w-]+$/, ''); // a full stop or a bracket that a chat has taken into the link
+  const m = x.match(/^(lab|m|l|q|s|g|c|t)-(.+)$/);
   if (!m)
-    return Object.hasOwn(V, x) && x.length > 1 && x !== 'lab' ? { v: x, tab: ['cards', 'about'].includes(x) ? 'me' : x } : { v: 'body', tab: 'body' };
+    return Object.hasOwn(V, x) && x.length > 1 && x !== 'lab'
+      ? { v: x, tab: ['cards', 'about'].includes(x) ? 'me' : x === 'ranks' ? 'play' : x }
+      : { v: 'body', tab: 'body' };
   const [, k, r] = m;
   if (k === 'l') {
     const i = r.indexOf('-');
     return { v: 'l', mod: r.slice(0, i), id: r.slice(i + 1), tab: 'learn' };
   }
-  return { v: k, id: r, tab: k === 'lab' ? 'labs' : k === 'g' ? 'play' : 'learn' };
+  return { v: k, id: k === 'g' ? MOVED[r] || r : r, tab: k === 'lab' ? 'labs' : ['g', 'c', 't'].includes(k) ? 'play' : 'learn' };
 }
 export const go = to => {
   if (location.hash === '#' + to) route();
@@ -73,7 +81,7 @@ async function route() {
     if (!r.keep) scrollTo(0, 0);
     p.mounted?.();
     if (cur !== null && route.n++) main.focus({ preventScroll: true });
-    S.last = location.hash;
+    if (!['c', 't'].includes(r.v)) S.last = location.hash;
     route.bad = 0;
     save();
   } catch (e) {
@@ -148,15 +156,28 @@ net.onChange(R => {
   un?.();
   un = null;
   if (!R) {
-    toast('You left the room');
+    toast(net.why === 'left' ? 'You left the room' : 'The connection to the room was lost. Your points are kept: join again with the same code.');
     return;
   }
+  attend(R);
+  R.on('zero', (d, from) => {
+    if (from !== R.host?.id) return; // only the host starts the count again
+    S.seat = null;
+    R.left?.clear();
+    R.set({ tt: 0, tn: 0 });
+    save();
+  });
   un = R.onPeople(() => {
     head();
     const st = R.host?.p.s;
+    if (st?.m === 'podium' && st.r !== started) {
+      started = st.r;
+      if (location.hash !== '#ranks') location.hash = 'ranks';
+    }
     if (!st || R.isHost) return;
     if (st.m === 'game' && !st.fin && st.r !== started && /^[a-z]{3,12}$/.test(st.g)) {
       started = st.r;
+      if (counted(R.code, st.r)) return; // finished before a reload
       if (location.hash !== '#g-' + st.g) {
         toast(`${R.host.p.n || 'The host'} started a game`);
         location.hash = 'g-' + st.g;
@@ -185,7 +206,7 @@ async function cloud() {
   const flush = async () => {
     if (busy || dead || !want) return;
     const st = want,
-      body = JSON.stringify({ ...st, at: 0, last: '' }); // moving between pages is not worth a write
+      body = JSON.stringify({ ...st, at: 0, last: '', table: {}, seat: null }); // moving between pages is not worth a write, and others’ scores are not mine to keep
     want = null;
     if (body === sent) return;
     busy = true;
@@ -237,6 +258,11 @@ const SITE = !window.claude && 'serviceWorker' in navigator && 'caches' in windo
     await Promise.all(all.map(k => caches.delete(k)));
     return all.length;
   };
+uid().then(id => {
+  if (!id) return;
+  setAccount(id);
+  net.room?.set({ id: me() });
+});
 shell();
 const dropped = SITE && (await old().catch(() => 0));
 route();

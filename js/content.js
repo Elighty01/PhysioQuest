@@ -35,7 +35,9 @@ export async function loadModule(id) {
 }
 export const loadAll = () => Promise.all(MODULES.map(m => loadModule(m.id).catch(() => null))).then(a => a.filter(Boolean));
 const words = s => s.trim().split(/\s+/).filter(Boolean);
-function step(line, model) {
+/* a line that says what the 3D view shows, such as: heart:home | focus aorta | live beat=60 */
+export const state3d = ({ view, labels, live, ...r }) => ({ ...r, view, labels: labels || [], live: live || undefined });
+export function step(line, model) {
   const o = { model };
   line
     .split('|')

@@ -1,4 +1,4 @@
-// Quiz Clash. In a room the host’s device sets the pace; every device scores itself.
+// Quiz Clash. In a room everybody goes from question to question together; every device scores itself.
 import { h, icon, btn, chip, shuffle, rng, S as T, clamp } from '../ui.js';
 import { quizPool, findQ, MODULES } from '../content.js';
 import { hud, frame } from './kit.js';
@@ -32,7 +32,7 @@ export async function prepare(seed) {
     .map(q => q.key);
 }
 export function start(ctx) {
-  const host = !ctx.room || ctx.room.isHost,
+  const pace = ctx.pace,
     H = hud({ sc: 'points', st: 'streak' });
   ctx.hud.prepend(H);
   const pane = h('div', {
@@ -59,17 +59,26 @@ export function start(ctx) {
     right = 0,
     over = false,
     mine = null,
+    counted = -1, // the last question that has been scored
     bs = [],
     bar,
     keys = ctx.data?.keys || [];
+  const key = () => `${ctx.rid}.${i}`;
   const load = async n => {
     i = n;
     ph = 'load';
-    q = await findQ(keys[n]);
-    if (over || !q) return;
+    mine = null;
+    q = await findQ(keys[n]).catch(() => null);
+    if (over || i !== n) return;
+    if (!q) {
+      ph = 'show'; // this device does not have that question: go on without it
+      counted = i;
+      t = SHOW;
+      if (!ctx.room) nextQ();
+      return;
+    }
     const M = MODULES.find(m => m.id === q.mod);
     art.src = `plates/${M.plate}.webp`;
-    mine = null;
     t = 0;
     const o = shuffle(q.opts, rng(q.key + ctx.seed));
     bar = h('div.bar', { style: { '--w': '100%', height: '11px' } }, h('i'));
@@ -100,36 +109,44 @@ export function start(ctx) {
     pane.replaceChildren(c);
     pane.scrollTop = 0;
     ph = 'ask';
+    pace.at(2 * n);
     snd.tick();
   };
   const answer = (j, x) => {
-      if (ph !== 'ask' || mine || !ctx.go()) return;
+      if (ph !== 'ask' || mine || t >= TIME || !ctx.go()) return;
       const ok = x === q.right,
         left = clamp(1 - t / TIME, 0, 1);
-      mine = { ok, pts: ok ? Math.round(500 + 500 * left + Math.min(5, streak) * 50) : 0 };
+      mine = { ok, pts: ok ? Math.round(60 + 40 * clamp((left - 0.15) / 0.65, 0, 1)) : 0 };
       bs.forEach(b => {
         b.disabled = true;
         if (b === bs[j]) b.style.outline = '4px solid #fff';
         else b.style.opacity = 0.45;
       });
       snd.tone(500, 0.06, 0.1);
-      ctx.room?.set({ y: `${ctx.rid}.${i}` });
+      pace.answered(key());
       if (!ctx.room) reveal();
     },
-    reveal = () => {
-      if (ph === 'show') return;
-      ph = 'show';
-      t = 0;
-      const ok = mine?.ok;
-      if (ok) {
+    /* every question counts once, also when the others are already further on */
+    count = () => {
+      if (counted === i) return;
+      counted = i;
+      if (mine?.ok) {
         right++;
         streak++;
         score += mine.pts;
-        snd.good();
       } else {
         streak = 0;
-        snd.bad();
+        ctx.miss(q.q, `${q.right}. ${q.why}`, q.mod);
       }
+    },
+    reveal = () => {
+      if (ph !== 'ask') return;
+      ph = 'show';
+      t = 0;
+      const ok = mine?.ok;
+      count();
+      ok ? snd.good() : snd.bad();
+      pace.at(2 * i + 1);
       bs.forEach(b => {
         b.disabled = true;
         const r = b.x === q.right;
@@ -158,21 +175,16 @@ export function start(ctx) {
     },
     nextQ = () => {
       if (ph !== 'show') return;
-      if (i + 1 < keys.length) {
-        load(i + 1);
-        if (ctx.room && host) ctx.push({ i, ph: 'ask' });
-      } else {
-        if (ctx.room && host) ctx.push({ i, ph: 'end' });
-        end();
-      }
+      i + 1 < keys.length ? load(i + 1) : end();
     },
     end = () => {
       if (over) return;
       over = true;
+      pace.at(2 * keys.length);
       ctx.finish({
         score,
         lines: [
-          `${right} of ${keys.length} right`,
+          `${right} of ${keys.length} right.`,
           right === keys.length
             ? 'Flawless.'
             : right >= keys.length * 0.7
@@ -181,37 +193,26 @@ export function start(ctx) {
         ],
       });
     };
-  if (host) load(0).then(() => ctx.room && ctx.push({ i: 0, ph: 'ask' }));
+  load(0);
   const stop = frame(dt => {
     if (over || !ctx.go()) return;
     H.set({ sc: score, st: streak });
-    if (ph === 'ask') {
-      t += dt;
-      bar.style.setProperty('--w', Math.max(0, 1 - t / TIME) * 100 + '%');
-    }
-    if (host) {
-      if (ph === 'ask') {
-        const l = ctx.room?.list() || [],
-          all = l.length > 0 && l.every(p => (p.me ? mine : p.p.y === `${ctx.rid}.${i}`));
-        if (t >= TIME || (all && t > 0.8)) {
-          if (ctx.room) ctx.push({ i, ph: 'show' });
-          reveal();
-        }
-      } else if (ph === 'show' && ctx.room) {
-        t += dt;
-        if (t > SHOW) nextQ();
-      }
-    } else {
-      const s = ctx.pull();
-      if (s) {
-        if (s.ph === 'end') {
-          reveal();
-          end();
-        } else if (s.i !== i && ph !== 'load') load(s.i);
-        else if (s.i === i && s.ph === 'show' && ph === 'ask') reveal();
-      }
-    }
-    ctx.tick(score, { p: i });
+    if (ph === 'load') return;
+    t += dt;
+    if (ph === 'ask') bar.style.setProperty('--w', Math.max(0, 1 - t / TIME) * 100 + '%');
+    const wait = pace.lead() ? 0 : 3, // whoever leads goes on at once, the others give it a moment
+      far = pace.far(), // twice the number of the question, and one more when its answer is up
+      n = far >> 1;
+    if (far >= 2 * keys.length) {
+      reveal();
+      end();
+    } else if (n > i) {
+      if (ph === 'ask' && (mine || t > 5)) count();
+      load(n);
+    } else if (ph === 'ask') {
+      if (t >= TIME + wait || far === 2 * i + 1 || (!wait && t > 0.8 && pace.ready(key(), !i))) reveal();
+    } else if (ctx.room && t > SHOW + wait) nextQ();
+    if (!over) ctx.tick(score, { p: i });
   });
   return () => {
     over = true;

@@ -28,7 +28,7 @@ In the slow way, a hundred people stand side by side and pass a bucket hand to h
 - It lets the impulse run in both directions
 - It adds more sodium channels under the wraps
 : Fewer places need to be recharged, so conduction is faster and the pumps have less work.
-@ end | focus terminals vesicles mitochondria | labels terminals vesicles | live spark=0.5
+@ synapse:home | live release=0.4 | focus glia | labels glia terminal
 ## The support crew
 Neurons are helped by [[glia]]. **Schwann cells** make myelin in the limbs, **oligodendrocytes** in the brain. **Astrocytes** feed neurons and mop up spilled potassium and transmitter. **Microglia** are the brain’s immune guards.
 * Nerve speeds
@@ -154,7 +154,7 @@ In 1952, Alan Hodgkin and Andrew Huxley clamped the voltage of a squid’s giant
 - It runs backwards
 : Sodium keeps leaking in, so the voltage stays up. Some spider and scorpion venoms do exactly this.
 $ lab ap Fire a real simulated axon, then poison it
-$ game spark Time the gates yourself
+$ game pilot Fly the voltage yourself, up with sodium and down with potassium
 % recap
 - Threshold, then all or nothing.
 - Sodium in makes it rise; potassium out makes it fall.

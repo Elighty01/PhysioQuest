@@ -7,6 +7,7 @@ import { partName, partInfo } from '../models.js';
 import { LAYERS, PACKS, atlas } from '../explorer.js';
 import { GAMES } from '../games/index.js';
 import { quizPool } from '../content.js';
+import { classes, roomTable } from '../league.js';
 import * as snd from '../sound.js';
 export function roomPanel({ compact } = {}) {
   const box = h('div.box', { style: { background: 'var(--drape2)', color: 'var(--bone)' } });
@@ -40,6 +41,7 @@ export function roomPanel({ compact } = {}) {
         h(
           'div.row',
           !compact && h('a.btn.red', { href: '#play' }, 'Choose a game'),
+          h('a.btn', { href: '#ranks' }, icon('trophy', 20), 'Leaderboard'),
           btn('Leave the room', () => R.leave(), { kind: 'quiet' }),
         ),
       );
@@ -84,14 +86,14 @@ export function roomPanel({ compact } = {}) {
         style: { font: '600 21px/1 var(--mono)', 'text-transform': 'uppercase' },
       }),
       msg = h('p', { role: 'alert', style: { color: 'var(--fat)' } });
-    const go = async create => {
+    const go = async (create, old) => {
       if (busy) return;
       if (!name.value.trim()) {
         msg.textContent = 'Write your name first, so others know who you are.';
         name.focus();
         return;
       }
-      if (!create && cleanCode(code.value).length < 3) {
+      if (!create && !old && cleanCode(code.value).length < 3) {
         msg.textContent = 'Type the code your tutor or friend gave you.';
         code.focus();
         return;
@@ -105,7 +107,7 @@ export function roomPanel({ compact } = {}) {
       busy = true;
       msg.textContent = 'Connecting…';
       try {
-        await openRoom(create ? newCode() : code.value, { create, role });
+        await openRoom(old || (create ? newCode() : code.value), { create, role, again: !!old });
         snd.good();
       } catch (e) {
         msg.textContent = e.message || 'Could not connect. Try again.';
@@ -146,17 +148,20 @@ export function roomPanel({ compact } = {}) {
       ),
       btn('Open a new room', () => go(true), { kind: 'red', icon: 'plus' }),
       msg,
+      ...(onClaude ? [] : classes().slice(0, 3)).map(c =>
+        btn(`${c.mine ? 'Open' : 'Join'} ${c.n || 'class ' + c.code} again`, () => go(!!c.mine, c.code), {
+          kind: 'quiet',
+          icon: c.mine ? 'reset' : 'class',
+        }),
+      ),
     );
   };
-  const un = net.onChange(() => {
-    if (!box.isConnected && roomPanel.l !== box) {
-      un();
-      off?.();
-      return;
-    }
-    draw();
-  });
-  roomPanel.l = box;
+  roomPanel.off?.(); // there is only one on the screen at a time: the one before is no longer kept up to date
+  const un = net.onChange(draw);
+  roomPanel.off = () => {
+    un();
+    off?.();
+  };
   draw();
   return box;
 }
@@ -231,15 +236,9 @@ export async function view() {
       had = !!net.room;
       scrollTo(0, 0);
     }
-    box.replaceChildren(
-      net.room
-        ? (() => {
-            const v = live(net.room);
-            kill = v.kill;
-            return v.node;
-          })()
-        : lobby(),
-    );
+    const v = net.room ? live(net.room) : lobby();
+    kill = v.kill;
+    box.replaceChildren(v.node);
   };
   const un = net.onChange(draw);
   return {
@@ -253,9 +252,10 @@ export async function view() {
   };
 }
 function lobby() {
-  const qa = h('section.band.paper');
-  board(qa);
-  return h(
+  const qa = h('section.band.paper'),
+    life = {};
+  board(qa, life);
+  const node = h(
     'div',
     h(
       'section.pad.stack',
@@ -296,6 +296,13 @@ function lobby() {
     ),
     qa,
   );
+  return {
+    node,
+    kill() {
+      life.gone = true;
+      life.off?.();
+    },
+  };
 }
 function live(R) {
   let tab = '3d',
@@ -310,7 +317,7 @@ function live(R) {
   const host = () => R.host,
     amHost = () => R.isHost,
     s = () => host()?.p.s || {},
-    setS = o => R.set({ s: { m: '3d', ...s(), ...o } }),
+    setS = o => R.set({ s: { ...s(), m: '3d', ...o } }),
     ctlId = () => {
       const c = s().ctl;
       return c && R.people.has(c) ? c : host()?.id;
@@ -336,6 +343,7 @@ function live(R) {
     chat = h('div.talk', { 'aria-live': 'polite', style: { 'max-height': '320px', 'overflow-y': 'auto' } }),
     note = h('div'),
     games = h('div.scroll'),
+    ranks = h('div.stack', { style: { gap: '12px' } }),
     head = h('div.row', { style: { 'justify-content': 'space-between' } });
   const say = h('input', { type: 'text', id: 'chat-text', maxlength: 240, 'aria-label': 'Message', placeholder: 'Say something to the room' }),
     sendMsg = () => {
@@ -613,8 +621,9 @@ function live(R) {
     );
   };
   const bank = async () => {
-      const pool = await quizPool([MOD[real(s().model)] || 'heart']),
-        q = pickOne(pool),
+      const pool = await quizPool([MOD[real(s().model)] || 'heart']).catch(() => []);
+      if (!pool.length) return toast('The questions did not load. Check your connection, then try again.');
+      const q = pickOne(pool),
         o = shuffle(q.opts);
       setS({
         poll: { i: Date.now().toString(36), q: q.q.slice(0, 220), o: o.map(x => x.slice(0, 110)), r: o.indexOf(q.right), w: q.why.slice(0, 260) },
@@ -783,6 +792,30 @@ function live(R) {
         ),
       ),
     );
+  /* points won in this room, and the name of the class */
+  const drawRanks = () => {
+    const t = roomTable(R).slice(0, 5);
+    if (same('ranks', [t, amHost()])) return;
+    put(
+      ranks,
+      t.some(x => x.s)
+        ? h(
+            'ol.board',
+            t.map(x => h('li' + (x.me ? '.me' : ''), h('b', x.s ? x.i : '–'), face(x, 30), h('span', x.me ? 'You' : x.n), h('b', x.s))),
+          )
+        : h('p.muted', 'Points from every game you play together add up here.'),
+      h('div.row', h('a.btn', { href: '#ranks' }, icon('trophy', 20), 'Whole leaderboard')),
+    );
+  };
+  const title = h('input', {
+    type: 'text',
+    id: 'class-name',
+    maxlength: 30,
+    placeholder: 'Name this class (optional)',
+    'aria-label': 'Name of this class',
+    value: s().cn || classes().find(c => c.code === R.code)?.n || '',
+    onchange: () => amHost() && setS({ cn: title.value.trim().slice(0, 30) || null }),
+  });
   const log = [];
   const upd = l => {
     if (gone) return;
@@ -803,8 +836,6 @@ function live(R) {
         upd.pf = c.p.pf.t;
         if (c.p.pf.m === s().model && c.p.pf.f !== s().foc) setS({ foc: c.p.pf.f });
       }
-    } else if (!host() && l[0]?.me) {
-      R.set({ host: Date.now(), s: { m: '3d', model: 'heart-open' } });
     }
     if (amCtl() && !upd.was) {
       upd.was = 1;
@@ -822,6 +853,12 @@ function live(R) {
     drawChat(l);
     drawNote();
     drawModels();
+    drawRanks();
+    title.hidden = !amHost();
+    if (amHost() && title.value.trim() && !s().cn && !upd.cn) {
+      upd.cn = 1;
+      setS({ cn: title.value.trim() }); // a class that was opened again keeps its name
+    }
     applyModel();
     info();
   };
@@ -833,6 +870,7 @@ function live(R) {
         'div.panel',
         { style: { gap: '26px' } },
         head,
+        title,
         models,
         infoBox,
         act,
@@ -842,6 +880,7 @@ function live(R) {
         sect('Board', note),
         sect('Chat', chat, h('div.say', say, h('button.btn.red', { type: 'button', 'aria-label': 'Send', onclick: sendMsg }, icon('send')))),
         sect('Play as a room', games),
+        sect('Points in this room', ranks),
       ),
     );
   st.append(bar, (load = h('div.load', h('i'))));
@@ -867,8 +906,8 @@ function live(R) {
     },
   };
 }
-/* a lasting question board, where the page has a shared database */
-async function board(root) {
+/* a lasting question board, where the page has a shared database. It listens for news only as long as it is on the screen */
+async function board(root, life) {
   const db = await caps.db;
   if (!db) {
     root.remove();
@@ -934,12 +973,13 @@ async function board(root) {
       list,
     ),
   );
+  if (life.gone) return;
   let n = 0;
   const late = setTimeout(
     () => list.replaceChildren(h('p.muted', 'The board cannot be reached right now. It will appear when the connection is back.')),
     10000,
   );
-  col
+  const stop = col
     .orderBy('t', 'desc')
     .limit(40)
     .onSnapshot(
@@ -976,4 +1016,8 @@ async function board(root) {
         root.remove();
       },
     );
+  life.off = () => {
+    clearTimeout(late);
+    stop?.();
+  };
 }

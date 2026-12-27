@@ -39,7 +39,7 @@ vessels of the retina and the vessels of the uterus were added and are approxima
 
 The cell, membrane, synapse, neuron, muscle, sarcomere, artery, air sacs, villi, nephron, skin, egg and sperm, pituitary
 and the inner ear were modelled for PhysioQuest from standard descriptions. They are teaching models: sizes inside them
-are not to scale.
+are not to scale. The pictures in `art/` were modelled and rendered in Blender for PhysioQuest as well.
 
 The makers of the atlases named above have not endorsed this app. If you share or change the models, keep these credits.
 

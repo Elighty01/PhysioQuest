@@ -421,7 +421,7 @@ export const labs = {
                   none: 'No overlap, no cross-bridges, no force. Calcium and ATP cannot help.',
                   tw: 'Separate **twitches**. The muscle relaxes fully before the next impulse arrives.',
                   sum: 'The next impulse arrives before calcium is cleared, so twitches **add up**.',
-                  tet: 'Smooth and strong: fused **tetanus**. Every voluntary movement is made of this.',
+                  tet: 'Smooth and strong: fused **tetanus**. In your own movements the motor units take turns, so the pull is smooth at lower rates too.',
                 }[k],
               ),
             );

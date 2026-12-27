@@ -141,7 +141,7 @@ The sympathetic system is the accelerator, the parasympathetic the brake. At res
 - Sweat glands: sympathetic only
 @ neck | only brain spinal_cord heart nerves | ghost skin | hide none | live nerve=1
 ## Two nerves in a row
-Autonomic paths always use two neurons, with a relay in a [[ganglion]]. The first always releases **acetylcholine**. The second releases **noradrenaline** in the sympathetic branch, and acetylcholine in the parasympathetic. Knowing which receptor sits where is most of pharmacology.
+Autonomic paths use two neurons, with a relay in a [[ganglion]]. (The one exception is the core of the adrenal gland, which takes the place of the second neuron.) The first always releases **acetylcholine**. The second releases **noradrenaline** in the sympathetic branch (except at sweat glands, which get acetylcholine), and acetylcholine in the parasympathetic. Knowing which receptor sits where is most of pharmacology.
 + One inhaler, one side effect
 Salbutamol copies adrenaline at the β₂ receptors in the airways, and breathing eases. A little reaches the β₁ receptors in the heart, and people notice a racing pulse or a tremble. Beta blockers do the reverse, which is why they can be dangerous in asthma.
 x “The parasympathetic system is weak or unimportant”

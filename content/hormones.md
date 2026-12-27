@@ -31,6 +31,7 @@ The director sends memos by private messenger to the works manager, who instruct
 - In the posterior pituitary
 - In the adrenal cortex
 : The posterior lobe only stores and releases it.
+@ home | live orders=front | focus hypothalamus anterior_pituitary | labels hypothalamus anterior_pituitary
 ## Enough is enough
 Thyroid hormone tells both hypothalamus and pituitary to calm down. If the thyroid fails, the brake is gone and TSH climbs. That is why one blood test, TSH, tells a doctor so much.
 * Hormone facts
