@@ -1,5 +1,5 @@
 // The live classroom. Everything shared travels as small pieces of state, so late arrivals see the lesson as it is now.
-import { h, put, icon, btn, chip, face, toast, sheet, ask, S as T, shuffle, plate, pickOne } from '../ui.js';
+import { h, put, icon, btn, chip, face, toast, sheet, ask, S as T, shuffle, pickOne } from '../ui.js';
 import { S, save } from '../store.js';
 import { net, openRoom, newCode, cleanCode, onClaude, caps, uid, myName } from '../net.js';
 import { stage, noThree } from '../stage.js';
@@ -8,8 +8,27 @@ import { LAYERS, PACKS, atlas } from '../explorer.js';
 import { GAMES } from '../games/index.js';
 import { quizPool } from '../content.js';
 import { classes, roomTable } from '../league.js';
+import { callCard, callStrip, callView, person } from '../callui.js';
+import { boardView } from '../board.js';
+import { isPhone } from '../call.js';
 import * as snd from '../sound.js';
-export function roomPanel({ compact } = {}) {
+/* a link to this room, for WhatsApp or anywhere else */
+const invite = async R => {
+  const url = `${location.href.split('#')[0]}#r-${R.code}`,
+    cn = R.host?.p.s?.cn,
+    text = `Join my class${cn ? ` “${cn}”` : ''} on PhysioQuest. Open the link, write your name and tap Join. Room code: ${R.code}`;
+  if (navigator.share && isPhone())
+    try {
+      return await navigator.share({ title: 'PhysioQuest class', text, url });
+    } catch (e) {
+      if (e?.name === 'AbortError') return; // changed their mind
+    }
+  navigator.clipboard?.writeText(`${text}\n${url}`).then(
+    () => toast('Invitation copied. Paste it to your class.'),
+    () => toast('Code: ' + R.code),
+  );
+};
+export function roomPanel({ compact, code: asked } = {}) {
   const box = h('div.box', { style: { background: 'var(--drape2)', color: 'var(--bone)' } });
   let role = S.role || 'student',
     busy = false,
@@ -83,6 +102,7 @@ export function roomPanel({ compact } = {}) {
         autocomplete: 'off',
         'aria-label': 'Room code',
         placeholder: 'Code',
+        value: asked || '',
         style: { font: '600 21px/1 var(--mono)', 'text-transform': 'uppercase' },
       }),
       msg = h('p', { role: 'alert', style: { color: 'var(--fat)' } });
@@ -141,12 +161,13 @@ export function roomPanel({ compact } = {}) {
     box.replaceChildren(
       name,
       roles,
+      ...(asked ? [h('p', h('b', `You are invited to room ${asked}.`), ' Write your name and tap Join.')] : []),
       h(
         'div.say',
         code,
-        btn('Join', () => go(false)),
+        btn('Join', () => go(false), { kind: asked ? 'red' : '' }),
       ),
-      btn('Open a new room', () => go(true), { kind: 'red', icon: 'plus' }),
+      btn('Open a new room', () => go(true), { kind: asked ? 'quiet' : 'red', icon: 'plus' }),
       msg,
       ...(onClaude ? [] : classes().slice(0, 3)).map(c =>
         btn(`${c.mine ? 'Open' : 'Join'} ${c.n || 'class ' + c.code} again`, () => go(!!c.mine, c.code), {
@@ -225,7 +246,8 @@ const MOD = {
   ovum: 'life',
   body: 'whole',
 };
-export async function view() {
+export async function view(r) {
+  if (r?.code && net.room && net.room.code !== r.code) toast(`You are in room ${net.room.code}. Leave it first to join ${r.code}.`);
   const box = h('div');
   let kill = null;
   let had = false;
@@ -236,7 +258,8 @@ export async function view() {
       had = !!net.room;
       scrollTo(0, 0);
     }
-    const v = net.room ? live(net.room) : lobby();
+    if (net.room && location.hash.startsWith('#r-')) history.replaceState(null, '', '#class'); // the invitation is used up
+    const v = net.room ? live(net.room) : lobby(r?.code);
     kill = v.kill;
     box.replaceChildren(v.node);
   };
@@ -251,48 +274,50 @@ export async function view() {
     },
   };
 }
-function lobby() {
+function lobby(code) {
   const qa = h('section.band.paper'),
     life = {};
   board(qa, life);
+  const what = h(
+      'div.stack',
+      h(code ? 'h2' : 'h1', 'One heart, turned by one hand, seen by all'),
+      h(
+        'p',
+        { style: { 'font-size': '19px' } },
+        'A tutor opens a room and holds the model. Everyone who joins sees the same view, live: the same turn, the same highlighted valve.',
+      ),
+      h(
+        'ul.ticks',
+        [
+          onClaude ? 'Raise a hand and be handed the controls' : 'Talk and see each other: voice, camera and screen',
+          !onClaude && 'Raise a hand to speak, or to be handed the model',
+          'Tell the tutor quietly: got it, slow down, or lost',
+          'Instant polls and questions from all 14 systems',
+          'Start any game for the whole room',
+          onClaude ? 'A board: point, draw over the model, write' : 'A board: point, draw over the model, write, show your slides',
+          'Chat and shared notes',
+        ]
+          .filter(Boolean)
+          .map(x => h('li', icon('check'), h('span', x))),
+      ),
+    ),
+    into = h(
+      'div.stack',
+      code && h('h1', 'Join the class'),
+      roomPanel({ code }),
+      onClaude &&
+        h(
+          'p.muted',
+          'To let others in, invite them to this page from Share, and ask them to sign in. With only a public link, people can learn and play alone but cannot join live rooms.',
+        ),
+      onClaude && h('claude-share', { style: { '--claude-color': '#f6f4ec', '--claude-background': '#0a5a56' } }),
+    );
   const node = h(
     'div',
     h(
       'section.pad.stack',
       { style: { gap: '22px' } },
-      h(
-        'div.duo',
-        { style: { 'align-items': 'start', gap: '26px' } },
-        h(
-          'div.stack',
-          h('h1', 'One heart, turned by one hand, seen by all'),
-          h(
-            'p',
-            { style: { 'font-size': '19px' } },
-            'A tutor opens a room and holds the model. Everyone who joins sees the same view, live: the same turn, the same highlighted valve.',
-          ),
-          h(
-            'ul.ticks',
-            [
-              'Raise a hand and be handed the controls',
-              'Tell the tutor quietly: got it, slow down, or lost',
-              'Instant polls and questions from all 14 systems',
-              'Start any game for the whole room',
-              'Chat and a shared board',
-            ].map(x => h('li', icon('check'), h('span', x))),
-          ),
-        ),
-        h(
-          'div.stack',
-          roomPanel(),
-          onClaude &&
-            h(
-              'p.muted',
-              'To let others in, invite them to this page from Share, and ask them to sign in. With only a public link, people can learn and play alone but cannot join live rooms.',
-            ),
-          onClaude && h('claude-share', { style: { '--claude-color': '#f6f4ec', '--claude-background': '#0a5a56' } }),
-        ),
-      ),
+      h('div.duo', { style: { 'align-items': 'start', gap: '26px' } }, code ? [into, what] : [what, into]), // who was invited joins first
     ),
     qa,
   );
@@ -311,8 +336,9 @@ function live(R) {
     ctlOff = null,
     applied = '',
     flat = null, // the picture that stands in where the browser has no 3D
-    gone = false,
-    load;
+    gone = false;
+  const still = h('img.still', { alt: '', style: { opacity: 0 } }), // what they see until the model has arrived: a megabyte or more
+    load = h('div.load', { style: { opacity: 0 } }, h('i'));
   const uns = [];
   const host = () => R.host,
     amHost = () => R.isHost,
@@ -365,20 +391,34 @@ function live(R) {
       const x = s(),
         m = SHOW.some(q => q[0] === x.model) ? x.model : 'heart-open',
         key = m + '|' + (x.foc || '');
-      if (flat) flat.src = `plates/${{ skinblock: 'skin', body: 'organs' }[real(m)] || m}.webp`;
+      const art = `plates/${{ skinblock: 'skin', body: 'organs' }[real(m)] || m}.webp`;
+      if (flat) flat.src = art;
       if (key === applied || !st.isConnected || stage.host !== st) return;
-      const was = applied.split('|')[0];
+      const was = applied.split('|')[0],
+        cover = () => {
+          if (applied !== key || gone) return;
+          still.src = art;
+          still.style.opacity = /^body-(?!Organs)/.test(m) ? 0 : 1; // there is no picture of the bones or the muscles alone
+          load.style.opacity = 1;
+        };
       applied = key;
+      load.firstChild.style.width = 0;
+      const late = real(was) === real(m) ? 0 : was ? setTimeout(cover, 300) : cover(); // most models that were here before are back at once
       const def = SHOW.find(q => q[0] === m)?.[2] || {};
       try {
         const p = piece(x.foc),
           lit = p ? { piece: p, focus: [], dim: false, near: 0.7 } : { focus: x.foc ? [x.foc] : [], labels: x.foc ? [x.foc] : [] },
           same = real(was) === real(m);
-        await stage.show(real(m), { ...def, ...lit, view: same ? null : 'home', still: same && !amCtl() });
+        await stage.show(
+          real(m),
+          { ...def, ...lit, view: same ? null : 'home', still: same && !amCtl() },
+          q => (load.firstChild.style.width = q * 100 + '%'),
+        );
         for (const k of PACKS[m.slice(5)] || []) stage.pack(k).catch(() => {});
         if (same && x.foc && !p && amCtl()) stage.look(null, [x.foc]);
       } catch {}
-      load?.remove();
+      clearTimeout(late);
+      if (applied === key) still.style.opacity = load.style.opacity = 0;
       info();
     };
   const infoBox = h('div');
@@ -430,6 +470,7 @@ function live(R) {
       if (k !== lastCam) {
         lastCam = k;
         R.set({ v: c });
+        draws.board.turned();
       }
     } else if (!free) {
       const c = R.people.get(ctlId())?.p.v;
@@ -464,6 +505,7 @@ function live(R) {
             free = !free;
             lastCam = '';
             bars();
+            draws.draw();
           }),
         !amHost() && amCtl() && chip('Give back', false, () => R.set({ rel: Date.now() })),
       ].filter(Boolean),
@@ -517,7 +559,7 @@ function live(R) {
         return h(
           'span.row',
           { style: { gap: '6px' } },
-          w,
+          h('button.bare', { type: 'button', 'aria-label': `${p.p.n || 'Guest'}: what you can do`, onclick: () => person(p) }, w),
           s().ctl === p.id
             ? chip('Take back', true, () => setS({ ctl: null }))
             : p.p.hand
@@ -717,7 +759,7 @@ function live(R) {
     if (amHost()) {
       if (nkey === 'host') return;
       nkey = 'host';
-      const a = h('textarea', { id: 'board-text', maxlength: 700, 'aria-label': 'Shared board', placeholder: 'Write here and everyone sees it' });
+      const a = h('textarea', { id: 'board-text', maxlength: 700, 'aria-label': 'Shared notes', placeholder: 'Write here and everyone sees it' });
       a.value = n;
       let t;
       a.oninput = () => {
@@ -741,7 +783,7 @@ function live(R) {
               'max-width': 'none',
             },
           },
-          n || 'The board is empty.',
+          n || 'No notes yet.',
         ),
       );
     }
@@ -752,6 +794,7 @@ function live(R) {
     if (k === mk) return;
     mk = k;
     models.replaceChildren(...(amHost() ? SHOW.map(([id, n]) => chip(n, id === s().model, () => pickModel(id))) : []));
+    games.className = amHost() ? 'scroll' : '';
     games.replaceChildren(
       ...(amHost()
         ? Object.entries(GAMES).map(([id, g]) => h('a.chip', { href: '#g-' + id, style: { 'text-decoration': 'none' } }, icon('play', 18), g.title))
@@ -761,19 +804,37 @@ function live(R) {
   const drawHead = l =>
     same('head', [l.length, amHost()]) ||
     head.replaceChildren(
-      h('div', h('p.muted', `${l.length} in the room`), h('b.num', { style: { font: '600 38px/1 var(--mono)', 'letter-spacing': '.08em' } }, R.code)),
+      h(
+        'div',
+        h('p.muted', `${l.length} in the room`),
+        h(
+          'button.bare.num',
+          {
+            type: 'button',
+            'aria-label': `Room code ${R.code}. Copy it`,
+            style: { font: '600 38px/1 var(--mono)', 'letter-spacing': '.08em' },
+            onclick: () =>
+              navigator.clipboard?.writeText(R.code).then(
+                () => toast('Code copied'),
+                () => toast('Code: ' + R.code),
+              ),
+          },
+          R.code,
+        ),
+      ),
       h(
         'div.row',
-        btn(
-          'Copy code',
-          () => {
-            navigator.clipboard?.writeText(R.code).then(
-              () => toast('Code copied'),
-              () => toast('Code: ' + R.code),
-            );
-          },
-          { icon: 'copy' },
-        ),
+        onClaude
+          ? btn(
+              'Copy code',
+              () =>
+                navigator.clipboard?.writeText(R.code).then(
+                  () => toast('Code copied'),
+                  () => toast('Code: ' + R.code),
+                ),
+              { icon: 'copy' },
+            )
+          : btn('Invite', () => invite(R), { icon: 'send' }),
         btn(
           'Leave',
           async () => {
@@ -816,6 +877,12 @@ function live(R) {
     value: s().cn || classes().find(c => c.code === R.code)?.n || '',
     onchange: () => amHost() && setS({ cn: title.value.trim().slice(0, 30) || null }),
   });
+  const pin = h('div.pinned', st),
+    draws = boardView(R, st, pin, { stage, follow: () => amCtl() || !free }),
+    big = callView(st, stage, draws),
+    strip = callStrip(big.pick),
+    card = callCard();
+  uns.push(big.kill, strip.kill, card.kill, draws.kill);
   const log = [];
   const upd = l => {
     if (gone) return;
@@ -865,11 +932,14 @@ function live(R) {
   const sect = (t, ...k) => h('section.stack', { style: { gap: '12px' } }, t && h('h2', t), ...k),
     node = h(
       'div.lab.live-class',
-      h('div.pinned', st),
+      pin,
       h(
         'div.panel',
         { style: { gap: '26px' } },
+        h('h1.sr-only', 'Live class'),
+        strip.node,
         head,
+        card.node,
         title,
         models,
         infoBox,
@@ -877,18 +947,19 @@ function live(R) {
         pulse,
         sect('Who is here', people),
         sect('Question time', polls),
-        sect('Board', note),
+        sect('Notes', note),
         sect('Chat', chat, h('div.say', say, h('button.btn.red', { type: 'button', 'aria-label': 'Send', onclick: sendMsg }, icon('send')))),
         sect('Play as a room', games),
         sect('Points in this room', ranks),
       ),
     );
-  st.append(bar, (load = h('div.load', h('i'))));
+  st.append(still, bar, load);
   requestAnimationFrame(() => {
     if (gone) return;
     if (!stage.mount(st, { onPick, tagTop: 60 })) {
       load.remove();
-      st.append((flat = plate('heart-open', '', 'still')));
+      flat = still;
+      flat.style.opacity = 1;
       noThree(st);
       delete memo.info;
       info();

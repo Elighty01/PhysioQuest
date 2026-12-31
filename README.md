@@ -1,6 +1,7 @@
 # PhysioQuest
 
-Human physiology in living 3D: 14 modules, 56 lessons, 14 labs, 9 games, a leaderboard and live classes.
+Human physiology in living 3D: 14 modules, 56 lessons, 14 labs, 9 games, a leaderboard, and live classes with voice,
+video, a shared board and slides.
 It is a static website. There is nothing to build and no server to run.
 
 ## Run it on your computer
@@ -36,12 +37,40 @@ large class, run your own: `npx peer --port 9000`, then set this before `js/main
 
     <script>window.PQ_PEER = { host: 'peer.example.org', port: 443, secure: true, path: '/' };</script>
 
-Some networks block direct connections. Then a TURN server is needed too, given as `config: { iceServers: [...] }`
-in the same object.
+Some networks, above all mobile data, let no two phones connect directly. Then a relay (TURN server) is needed. Only the
+person who opens the room needs one: they tap their picture at the top right, look for **Calls**, and enter its address,
+user name and password. It stays on their device. Several companies give one for free after signing up. To give the same relay to
+everybody, set `config: { iceServers: [...] }` in the object above; on a public page anyone can read it there.
 
 Room codes have six letters, but they are not passwords: anyone who has the code can come in, and the names and messages
 people type are seen by everyone in the room. Because browsers connect directly, whoever opens a room could also find the
 internet address of the people who join.
+
+## Calls, the board and slides
+
+To bring people in, tap **Invite** on the class page: it makes a link such as `…/PhysioQuest/#r-ABCDEF` for WhatsApp or
+email. Whoever opens it writes a name and taps Join.
+
+On a website the class page has a call: voice, camera and screen for everyone in the room, with a raised hand, "only I
+speak", mute, showing somebody large to everyone, and removing somebody. The call stays open on every page and in the
+games.
+
+- **How it travels.** Everything goes over the direct connection that each person already has to the device that opened
+  the room (`js/call.js`). That device mixes the voices and passes the pictures on, so a student sends one stream and not
+  one to every classmate. The more people there are, the smaller the pictures get. It works best when the tutor is on
+  Wi-Fi and, for more than about ten people with cameras, on a computer.
+- **If the tutor drops out**, the next person's device takes over within a few seconds, and hands the room back when the
+  tutor returns.
+- **Data.** A voice needs about 15 MB an hour. The tutor's device sends to each student, so it needs that much per student.
+  "Voice only" leaves the cameras out.
+- **Sharing a screen** works on computers. Phones cannot do it in a browser; that is what the board is for.
+- **The board** (`js/board.js`): whoever holds the model can point at it, draw over it, write on white pages, and show
+  pictures or the pages of a PDF. Lines travel as numbers, so they are sharp and need next to no data.
+- **Zoom or Google Meet.** The host can paste a meeting link instead, for a very large class or a network that blocks
+  calls. Everyone in the room gets a button for it.
+- **Nothing is recorded.**
+
+Pages inside Claude cannot hold calls. There the class page has the board without slides, and a link to the website.
 
 ## The leaderboard
 
@@ -90,6 +119,8 @@ Each file in `content/` is one module in plain text. Save, reload, done.
 | `js/labs/`, `js/games/`, `js/views/` | Labs, games and pages |
 | `js/physio.js` | The body simulation, ECG, nerve and gas equations |
 | `js/net.js`, `js/league.js` | Live rooms, and the leaderboard |
+| `js/call.js`, `js/callui.js` | The call: what travels, and what you see of it |
+| `js/board.js`, `js/slides.js` | The shared board, and slides from a PDF |
 | `models/` | 3D models: a compressed `.glb` inside `.json`, so that every web host serves it. The body comes in four files: the organs first, then bones, muscles and fine vessels |
 | `art/` | Pictures for the 2D games: molecules, white cells, germs, the kidney tubule |
 | `plates/` | Still pictures of the models, for the moment before a model has loaded and for devices without 3D |

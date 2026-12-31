@@ -233,7 +233,7 @@ export function gradeCard(id, ok) {
   save();
 }
 export function exportData() {
-  return JSON.stringify(S);
+  return JSON.stringify({ ...S, set: { ...S.set, relay: undefined } }); // the key of a relay does not leave this device
 }
 export function importData(t) {
   const o = JSON.parse(t);

@@ -38,6 +38,8 @@ export function parseHash(x = location.hash.slice(1) || 'body') {
     x = decodeURIComponent(x);
   } catch {} // a damaged link
   x = x.replace(/[^\w-]+$/, ''); // a full stop or a bracket that a chat has taken into the link
+  const room = x.match(/^r-([a-z0-9]{3,6})$/i); // an invitation to a room
+  if (room) return { v: 'class', code: room[1].toUpperCase(), tab: 'class' };
   const m = x.match(/^(lab|m|l|q|s|g|c|t)-(.+)$/);
   if (!m)
     return Object.hasOwn(V, x) && x.length > 1 && x !== 'lab'
@@ -81,7 +83,7 @@ async function route() {
     if (!r.keep) scrollTo(0, 0);
     p.mounted?.();
     if (cur !== null && route.n++) main.focus({ preventScroll: true });
-    if (!['c', 't'].includes(r.v)) S.last = location.hash;
+    if (!['c', 't'].includes(r.v)) S.last = r.code ? '#class' : location.hash;
     route.bad = 0;
     save();
   } catch (e) {
@@ -155,8 +157,15 @@ let started = 0,
 net.onChange(R => {
   un?.();
   un = null;
+  if (R?.kind === 'peer') import('./callui.js').catch(() => {}); // the bar of the call, on every page
   if (!R) {
-    toast(net.why === 'left' ? 'You left the room' : 'The connection to the room was lost. Your points are kept: join again with the same code.');
+    toast(
+      net.why === 'left'
+        ? 'You left the room'
+        : net.why === 'out'
+          ? 'The host has removed you from the room'
+          : 'The connection to the room was lost. Your points are kept: join again with the same code.',
+    );
     return;
   }
   attend(R);

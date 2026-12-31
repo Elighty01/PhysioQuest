@@ -242,6 +242,25 @@ function me() {
             ),
           ),
         ),
+        !onClaude &&
+          h(
+            'section.stack',
+            h('h2', 'Calls'),
+            h(
+              'div.row',
+              chip(
+                'Voice only, no cameras (saves data)',
+                !!S.set.callSaver,
+                () => {
+                  S.set.callSaver = !S.set.callSaver;
+                  save();
+                  draw();
+                },
+                'listen',
+              ),
+              chip(S.set.relay ? 'My relay is on' : 'Phones cannot connect? Add a relay', !!S.set.relay, () => relaySheet(draw), 'link'),
+            ),
+          ),
         h(
           'section.stack',
           h('h2', 'Your data'),
@@ -252,6 +271,12 @@ function me() {
               ? 'Your progress is kept in this browser. When you are signed in on Claude, a private copy follows you to other devices. In a room, people see the name you chose and what you do there. Your best game scores, with that name, are shown to everyone who can open this page.'
               : 'Your progress is kept only in this browser. Copy a backup to take it to another device. In a room, people see your name, your picture and your game scores, and their devices remember them for the leaderboard. A challenge or a score link carries the same three things. Rooms connect browsers directly, so whoever opens a room could also find the internet address of the people who join. Share a room code only with people you know.',
           ),
+          !onClaude &&
+            h(
+              'p.muted',
+              { style: { 'max-width': '62ch' } },
+              'In a call, voices, cameras and screens go straight to the device of the person who opened the room, which passes them on to the others. They are encrypted on the way. PhysioQuest does not record or store them. As in any call, somebody could still film their own screen.',
+            ),
           h(
             'div.row',
             btn(
@@ -547,10 +572,115 @@ function about() {
         h('h2', 'Software and type'),
         h(
           'p',
-          'Three.js, meshoptimizer, PeerJS and fflate (MIT licence). Typefaces: Gabarito, and Atkinson Hyperlegible Next and Mono, designed by the Braille Institute for readers with low vision (SIL Open Font License).',
+          'Three.js, meshoptimizer, PeerJS and fflate (MIT licence), and pdf.js by Mozilla (Apache licence 2.0). Typefaces: Gabarito, and Atkinson Hyperlegible Next and Mono, designed by the Braille Institute for readers with low vision (SIL Open Font License).',
         ),
       ),
       h('a.btn', { href: '#body' }, 'Back to the body'),
     ),
   };
+}
+
+/* A relay (TURN server) passes a call on where a network lets no two phones connect. Only the device that opens the room needs one */
+function relaySheet(done) {
+  const now = S.set.relay || {},
+    field = (id, label, value, hint) => {
+      const i = h('input', {
+        type: 'text',
+        id,
+        maxlength: 300,
+        autocomplete: 'off',
+        autocapitalize: 'none',
+        spellcheck: false,
+        placeholder: hint || '',
+        value: value || '',
+      });
+      return [i, h('label.pick', h('span', label), i)];
+    },
+    [u, uBox] = field('relay-url', 'Address', now.u, 'turn:relay.example.com:3478'),
+    [n, nBox] = field('relay-name', 'User name', now.n),
+    [p, pBox] = field('relay-key', 'Password of the relay', now.p),
+    msg = h('p', { role: 'status' }),
+    read = () => {
+      const l = u.value
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map(x => (/^turns?:/i.test(x) ? x : 'turn:' + x))
+        .filter(x => /^turns?:[\w.-]+(:\d+)?(\?transport=(udp|tcp))?$/i.test(x));
+      // over UDP the voice is quicker, but some networks let only TCP through
+      return l.length
+        ? {
+            u: [...new Set(l.flatMap(x => (x.includes('?') ? [x] : [x + '?transport=udp', x + '?transport=tcp'])))].join(' '),
+            n: n.value.trim(),
+            p: p.value.trim(),
+          }
+        : null;
+    };
+  const test = async () => {
+      const r = read();
+      if (!r) return (msg.textContent = 'The address looks like turn:relay.example.com:3478');
+      msg.textContent = 'Asking the relay…';
+      const ok = await relayWorks(r);
+      msg.textContent = ok
+        ? 'The relay answers. Save it, then open your room.'
+        : 'The relay did not answer. Check the three details, and your internet.';
+    },
+    w = sheet(
+      'A relay for difficult networks',
+      h(
+        'div.stack',
+        h(
+          'p',
+          'Some mobile networks do not let two phones connect straight to each other. A relay (its technical name is TURN server) passes everything on. Only the person who opens the room needs one. Some companies give one for free: make an account there and copy its details here. They stay on this device.',
+        ),
+        uBox,
+        nBox,
+        pBox,
+        msg,
+        h(
+          'div.row',
+          btn(
+            'Save',
+            () => {
+              const r = read();
+              if (!r) return (msg.textContent = 'The address looks like turn:relay.example.com:3478');
+              S.set.relay = r;
+              save();
+              w.close();
+              done();
+              toast(net.room ? 'Saved. It is used from the next room on.' : 'Saved');
+            },
+            { kind: 'red' },
+          ),
+          btn('Test', test),
+          S.set.relay &&
+            btn(
+              'Remove',
+              () => {
+                delete S.set.relay;
+                save();
+                w.close();
+                done();
+              },
+              { kind: 'quiet' },
+            ),
+        ),
+      ),
+    );
+}
+async function relayWorks(r) {
+  let pc;
+  try {
+    pc = new RTCPeerConnection({ iceServers: [{ urls: r.u.split(' '), username: r.n, credential: r.p }], iceTransportPolicy: 'relay' });
+    pc.createDataChannel('x');
+    const got = new Promise(ok => {
+      pc.onicecandidate = e => e.candidate && ok(true); // with this policy only the relay can give one
+      setTimeout(() => ok(false), 9000);
+    });
+    await pc.setLocalDescription(await pc.createOffer());
+    return await got;
+  } catch {
+    return false;
+  } finally {
+    pc?.close();
+  }
 }

@@ -51,6 +51,7 @@ The makers of the atlases named above have not endorsed this app. If you share o
 | meshoptimizer decoder | MIT | `vendor/meshopt_decoder.module.js` (`meshoptimizer-LICENSE.txt`) |
 | PeerJS | MIT | `vendor/peerjs.min.js` (`peerjs-LICENSE.txt`) |
 | fflate | MIT | `vendor/fflate.module.js` (`fflate-LICENSE.txt`) |
+| pdf.js 4.10 (Mozilla), unchanged | Apache-2.0 | `vendor/pdfjs/` (`LICENSE.txt`); loaded only when somebody shows a PDF |
 
 ## Typefaces
 

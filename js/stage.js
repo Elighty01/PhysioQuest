@@ -1005,7 +1005,7 @@ class Stage {
   } // a model did not arrive: wait for a tap, or for the connection to come back
   drawn() {
     return new Promise(r => {
-      if (!this.host || document.hidden || this.lost) return r();
+      if (!this.host || document.hidden || this.lost || this.veiled) return r();
       (this.waits ||= []).push(r);
       setTimeout(r, 4000);
     });
@@ -1482,9 +1482,13 @@ class Stage {
   frame(now) {
     this.raf = 0;
     if (!this.host || !this.seen || document.hidden || this.lost) return;
-    if (this.hold) {
-      this.last = now;
+    if (this.hold || this.veiled) {
+      this.last = now; // veiled: a picture from the call lies over the model
       this.raf = requestAnimationFrame(n => this.frame(n));
+      return;
+    }
+    if (this.calm && now - this.last < 30) {
+      this.raf = requestAnimationFrame(n => this.frame(n)); // in a call the phone has other work too: 30 pictures a second are enough
       return;
     }
     const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000));

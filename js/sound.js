@@ -15,7 +15,7 @@ export function audio() {
       return null;
     }
   }
-  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  if (!['running', 'closed'].includes(ac.state)) ac.resume().catch(() => {}); // suspended, or on an iPhone interrupted by a phone call
   return ac;
 }
 const env = (g, t, a, d, v) => {

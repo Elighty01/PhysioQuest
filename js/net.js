@@ -67,7 +67,12 @@ class Room {
     (this.T[t] ||= new Set()).add(f);
     return () => this.T[t].delete(f);
   }
+  /* a message for one person. Where the room can only speak to everyone, the others leave it aside */
+  sendTo(id, t, d) {
+    this.send(t, { ...d, for: id });
+  }
   hear(t, d, from) {
+    if (d?.for && d.for !== this.id) return;
     this.T[t]?.forEach(f => {
       try {
         f(d, from);
@@ -81,6 +86,9 @@ class Room {
     this.tq = true;
     queueMicrotask(() => {
       this.tq = false;
+      if (this.over) return;
+      if (this.barred(this.p)) return this.leave('out');
+      if (this.hub) for (const x of this.people.values()) if (!x.me && this.barred(x.p) && this.cs.has(x.id)) this.refuse(this.cs.get(x.id));
       this.succeed();
       const l = this.list();
       this.L.people.forEach(f => {
@@ -105,19 +113,33 @@ class Room {
   get isHost() {
     return this.host?.id === this.id;
   }
-  /* nobody leads the room any more: the first in line takes over, whatever page is open there, and goes on from the last host’s state */
+  /* Nobody leads the room any more: the first in line takes over, whatever page is open there, and goes on from the last host’s state.
+     When the host is back, whoever stood in lets go of the lead, and of a state that would soon be out of date */
   succeed() {
-    if (this.host) this.was = this.host.p.s;
-    else if (!this.over && !this.ht && this.list()[0]?.me)
+    const h = this.host;
+    if (h) {
+      this.was = h.p.s;
+      this.since = h.p.host;
+      if (!h.me && this.p.host) this.set({ host: null, s: null });
+    } else if (!this.over && !this.ht && this.list()[0]?.me)
       this.ht = setTimeout(() => {
         this.ht = 0;
-        if (!this.over && !this.host && this.list()[0]?.me) this.set({ host: Date.now(), s: this.heirs() });
+        if (!this.over && !this.host && this.list()[0]?.me) this.set({ host: this.claim(), s: this.heirs() });
       }, 1500);
+  }
+  /* the earliest claim leads. Clocks of phones differ, so a new claim is always made later than the last one */
+  claim = () => Math.max(Date.now(), (this.since || 0) + 1);
+  /* has the host sent this person out? s.out holds a pair for each of them: player and name */
+  barred(p) {
+    const h = this.host,
+      l = (h ? h.p.s : this.was)?.out;
+    return Array.isArray(l) && !!p.id && p.id !== h?.p.id && l.some(x => x?.[0] === p.id);
   }
   heirs = () => ({ foc: null, ...this.was, m: '3d', model: this.was?.model || 'heart-open', ctl: null, v: null });
   done(why) {
     if (this.over) return;
     this.over = true;
+    this.ended = why;
     this.L.end.forEach(f => f(why));
   }
 }
@@ -171,11 +193,11 @@ class ClaudeRoom extends Room {
   send(t, d) {
     this.r.emit('act', { t, d, ...(this.lobby ? { rm: this.code } : {}) }).catch(() => {});
   }
-  leave() {
+  leave(why = 'left') {
     this.off.forEach(f => f());
     if (this.lobby) this.r.presence({ rm: null, host: null, s: null }).catch(() => {});
     else this.r.leave().catch(() => {});
-    this.done('left');
+    this.done(why);
   }
 }
 class LocalRoom extends Room {
@@ -218,11 +240,11 @@ class LocalRoom extends Room {
     this.c.postMessage({ k: 'm', t, d, i: this.id });
     this.hear(t, d, this.id);
   }
-  leave() {
+  leave(why = 'left') {
     clearInterval(this.iv);
     this.c.postMessage({ k: 'b', i: this.id });
     setTimeout(() => this.c.close(), 50);
-    this.done('left');
+    this.done(why);
   }
 }
 let peerLib;
@@ -241,22 +263,38 @@ const loadPeer = () =>
   }));
 const pause = ms => new Promise(r => setTimeout(r, ms)),
   NOROOM = 'No room with that code is open',
-  NOLINK = 'Could not connect to that room. Some mobile networks block direct links between phones. Try again, or put both phones on Wi-Fi.';
+  NOLINK =
+    'Could not connect to that room. Some mobile networks block direct links between phones. Try again, or put both phones on Wi-Fi. The person who opened the room can also add a relay: tap the picture at the top right, then look for Calls.';
+/* STUN servers only tell a device its own address on the internet. PeerJS also names two relays, but they were switched off in 2023.
+   Who has a relay (TURN) enters it under Settings on the device that opens the room: that one alone needs it */
+export const servers = () => {
+  const r = S.set.relay;
+  return [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+    ...(r?.u ? [{ urls: r.u.split(/[\s,]+/).filter(Boolean), username: r.n || '', credential: r.p || '' }] : []),
+  ];
+};
+let seal = null;
 class PeerRoom extends Room {
   // a star: whoever opened the room relays for everyone; if they vanish, the next in line takes over
   static async open(code, first, create) {
     const R = new PeerRoom(code, 'peer');
     Object.assign(R.p, first);
     await loadPeer();
+    /* Every connection needs a certificate. When a busy phone makes it at the last moment, Chrome now and then fails to answer a call
+       ("no identity available"), so one is made beforehand and serves for all */
+    seal ||= await RTCPeerConnection.generateCertificate?.({ name: 'ECDSA', namedCurve: 'P-256' }).catch(() => null);
     await R.link(create, true);
+    if (R.over) return R;
     R.tick = Date.now();
     R.iv = setInterval(() => R.beat(), 3000);
     addEventListener('pagehide', (R.bye = () => R.leave()));
     return R;
   }
   opts() {
-    return window.PQ_PEER || {};
-  } // set window.PQ_PEER to use your own signalling server
+    const o = window.PQ_PEER || {}; // set window.PQ_PEER to use your own signalling server
+    return { ...o, config: { iceServers: servers(), bundlePolicy: 'max-bundle', ...(seal && { certificates: [seal] }), ...o.config } };
+  }
   make(id) {
     return new Promise((ok, no) => {
       const p = id ? new window.Peer(id, this.opts()) : new window.Peer(this.opts()),
@@ -276,15 +314,17 @@ class PeerRoom extends Room {
       });
     });
   }
-  async link(create, fresh = false) {
-    const hid = 'physioquest-' + this.code.toLowerCase();
+  get hid() {
+    return 'physioquest-' + this.code.toLowerCase();
+  }
+  async link(create, fresh = false, wait = 12000) {
     if (create)
       try {
-        return this.serve(await this.make(hid));
+        return this.serve(await this.make(this.hid));
       } catch (e) {
         if (fresh || e?.type !== 'unavailable-id') throw e;
       }
-    await this.join(hid, fresh ? 20000 : 12000); // the first link can take a while on mobile data
+    await this.join(this.hid, fresh ? 20000 : wait); // the first link can take a while on mobile data
   }
   serve(pr) {
     this.pr = pr;
@@ -293,16 +333,20 @@ class PeerRoom extends Room {
     this.cs = new Map();
     this.heard = new Map();
     this.id = 'h' + Math.random().toString(36).slice(2, 8);
-    if (this.heir && !this.p.host) Object.assign(this.p, { host: Date.now(), s: this.heir });
+    if (this.heir && !this.p.host) Object.assign(this.p, { host: this.claim(), s: this.heir });
     this.heir = null;
+    this.held = 0;
+    this.hubId = this.id;
     this.people = new Map([[this.id, { id: this.id, me: true, p: { ...this.p }, at: Date.now() }]]);
     pr.on('connection', c => {
+      const gone = () => (this.cs.get(c.peer) || c) === c && this.drop(c.peer); // not when they came in by a second call
       c.on('data', m => this.fromClient(c, m));
-      c.on('close', () => this.drop(c.peer));
-      c.on('error', () => this.drop(c.peer));
+      c.on('close', gone);
+      c.on('error', gone);
     });
     pr.on('disconnected', () => {
-      if (!this.over && !pr.destroyed)
+      if (!this.over && !this.busy && !pr.destroyed)
+        // not when the address was given up on purpose
         try {
           pr.reconnect();
         } catch {}
@@ -311,40 +355,95 @@ class PeerRoom extends Room {
       if (e.type === 'unavailable-id' && this.pr === pr) this.lost();
     });
     this.tell(); // that error means someone took over while this page slept
+    this.linked();
   }
+  /* A host who comes in to a room that somebody else has kept open takes the lead again, and goes on from where that person is now */
   async join(hid, wait) {
+    const { host, s } = this.p;
+    delete this.p.host;
+    delete this.p.s;
+    try {
+      await this.reach(hid, wait);
+    } catch (e) {
+      if (host) Object.assign(this.p, { host, s });
+      throw e;
+    }
+    if (host && !this.over) this.set({ host, s: this.host?.p.s || s || this.heirs() });
+  }
+  async reach(hid, wait) {
     this.hub = false;
     const pr = (this.pr = await this.make(null));
     this.id = pr.id;
+    let met; // everyone who is there has been introduced
+    const all = new Promise(r => (met = r));
+    this.c = null;
     await new Promise((ok, no) => {
-      const c = (this.c = pr.connect(hid, { reliable: true })),
-        t = setTimeout(() => {
+      let next = 0;
+      const end = setTimeout(() => {
+          clearTimeout(next);
           pr.destroy();
           no(new Error(NOLINK));
-        }, wait); // a wrong code is refused at once, so this is a room that cannot be reached
+        }, wait), // a wrong code is refused at once, so this is a room that cannot be reached
+        calm = () => {
+          clearTimeout(end);
+          clearTimeout(next);
+        };
       pr.on('error', e => {
-        clearTimeout(t);
+        if (this.c) return;
+        calm();
         no(e.type === 'peer-unavailable' ? new Error(NOROOM) : e);
       });
-      c.on('open', () => {
-        clearTimeout(t);
-        this.at = Date.now();
-        this.news = null;
-        c.send({ k: 'p', p: this.p });
-        ok();
-      });
-      c.on('close', () => this.c === c && this.lost());
-      c.on('data', m => {
-        this.at = Date.now();
-        if (m.k === 'all' && Array.isArray(m.a)) {
-          this.people = new Map(m.a.map(([i, p]) => [i, { id: i, me: i === this.id, p: i === this.id ? { ...this.p } : safe(p), at: Date.now() }]));
-          this.tell();
-        } else if (m.k === 'd' && Array.isArray(m.a)) {
-          for (const [i, d] of m.a) if (i !== this.id) this.patch(i, safe(d));
-          this.tell();
-        } else if (m.k === 'm') this.hear(m.t, m.d, m.i);
-      });
+      /* no answer after a while: call once more. The first of the calls that gets through is kept */
+      const dial = () => {
+        const c = pr.connect(hid, { reliable: true });
+        next = setTimeout(dial, 6500);
+        c.on('open', () => {
+          if (this.c) return c.close();
+          this.c = c;
+          calm();
+          this.at = Date.now();
+          this.news = null;
+          c.send({ k: 'p', p: this.p });
+          ok();
+          this.linked();
+        });
+        c.on('close', () => this.c === c && this.lost());
+        c.on('data', m => {
+          if (this.c !== c) return;
+          this.at = Date.now();
+          if (m.k === 'all' && Array.isArray(m.a)) {
+            this.people = new Map(m.a.map(([i, p]) => [i, { id: i, me: i === this.id, p: i === this.id ? { ...this.p } : safe(p), at: Date.now() }]));
+            this.hubId = m.h;
+            met();
+            this.tell();
+          } else if (m.k === 'd' && Array.isArray(m.a)) {
+            for (const [i, d] of m.a) if (i !== this.id) this.patch(i, safe(d));
+            this.tell();
+          } else if (m.k === 'm') this.hear(m.t, m.d, m.i);
+          else if (m.k === 'r') this.onDirect?.(safe(m.d), '');
+          else if (m.k === 'mv') this.lost(m.to);
+          else if (m.k === 'out') {
+            met();
+            this.leave('out');
+          }
+        });
+      };
+      dial();
     });
+    await Promise.race([all, pause(2500)]);
+  }
+  /* The call (call.js) uses the direct connections of the room. direct: a word to one device only. The one that holds the room can
+     speak to each of the others, and they to it. gen counts the connections: a new number means that everything starts afresh */
+  linked() {
+    this.gen = (this.gen || 0) + 1;
+    this.onLink?.();
+  }
+  direct(d, id) {
+    const c = this.hub ? this.cs.get(id) : this.c;
+    if (c?.open) c.send({ k: 'r', d });
+  }
+  pcOf(id) {
+    return (this.hub ? this.cs?.get(id) : this.c)?.peerConnection || null;
   }
   /* changes to one person's state; null takes a field away */
   patch(i, d) {
@@ -367,32 +466,53 @@ class PeerRoom extends Room {
       for (const [i, t] of this.heard) if (now - t > 30000) this.drop(i);
       if ((this.n = (this.n || 0) + 1) % 4) this.cs.forEach(c => c.open && c.send({ k: 'd', a: [] }));
       else this.cast(); // everything, now and then, in case something was missed
+      this.giveBack(now);
     } else {
       if (this.c?.open) this.c.send({ k: 'd', d: {} });
       if (now - this.at > 22000) this.lost();
     }
   }
-  async lost() {
-    // the first in line claims the room’s address, the others find it there
+  /* The room lives on the host’s device, which carries the load of a call. When somebody stood in for a while, it goes back there */
+  giveBack(now) {
+    const h = this.host;
+    if (!h || h.me || h.p.aw || !this.cs.get(h.id)?.open) this.held = 0;
+    else if (!this.held) this.held = now;
+    else if (now - this.held > 8000 && (this.moves = (this.moves || 0) + 1) < 4) {
+      this.cs.forEach(c => c.open && c.send({ k: 'mv', to: h.id }));
+      setTimeout(() => this.lost(h.id), 250);
+    }
+  }
+  async lost(to = '') {
+    // the first in line claims the room’s address, the others find it there. to: who is expected to have it next
     if (this.over || this.busy) return;
     this.busy = true;
+    this.onLink?.();
     if (this.host) this.was = this.host.p.s;
     this.heir = this.heirs();
-    const line = Math.max(
-      0,
-      this.list()
-        .filter(x => !x.p.host)
-        .findIndex(x => x.id === this.id),
-    );
+    const h = this.host,
+      still = !!h && h.id !== this.hubId, // the host was not the one who vanished: they come first
+      line =
+        to === this.id || h?.id === this.id
+          ? 0
+          : (still ? 1 : 0) +
+            Math.max(
+              0,
+              this.list()
+                .filter(x => !x.p.host && x.id !== this.hubId)
+                .findIndex(x => x.id === this.id),
+            );
     try {
       this.pr.destroy();
     } catch {}
-    for (let n = 0; n < 6 && !this.over; n++) {
-      await pause(300 + line * 1400 + n * 2000);
+    const mine = to === this.id; // the address is free as soon as the one who holds it has let go
+    for (let n = 0; n < (mine ? 14 : 6) && !this.over; n++) {
+      await pause(mine ? 450 : to ? 900 + n * 1500 : 300 + line * 1400 + n * 2000);
       if (this.over) return;
       try {
-        await this.link(true);
+        if (mine && n < 10) this.serve(await this.make(this.hid));
+        else await this.link(!to || mine || n > 1, false, to ? 6000 : 12000);
         this.busy = false;
+        this.onLink?.();
         return;
       } catch {}
     }
@@ -414,6 +534,7 @@ class PeerRoom extends Room {
   fromClient(c, m) {
     this.heard.set(c.peer, Date.now());
     if (m?.k === 'p') {
+      if (this.barred(safe(m.p))) return this.refuse(c);
       this.cs.set(c.peer, c);
       this.people.set(c.peer, { id: c.peer, me: false, p: safe(m.p), at: Date.now() });
       this.cast();
@@ -426,16 +547,27 @@ class PeerRoom extends Room {
       this.note(c.peer, d);
       this.tell();
     } else if (m?.k === 'm') {
+      if (m.to && m.to !== this.id) return this.cs.get(m.to)?.send({ k: 'm', t: m.t, d: m.d, i: c.peer });
       this.hear(m.t, m.d, c.peer);
-      this.cs.forEach(o => o.open && o.send({ ...m, i: c.peer }));
-    }
+      if (!m.to) this.cs.forEach(o => o.open && o.send({ ...m, i: c.peer }));
+    } else if (m?.k === 'r' && this.cs.has(c.peer)) this.onDirect?.(safe(m.d), c.peer);
+  }
+  refuse(c) {
+    if (c.out) return;
+    c.out = true;
+    c.send({ k: 'out' });
+    setTimeout(() => {
+      this.heard.delete(c.peer);
+      this.drop(c.peer);
+      c.close();
+    }, 400); // the word must get there first
   }
   cast() {
     if (this.ct) return;
     this.ct = setTimeout(() => {
       this.ct = 0;
       const a = [...this.people].map(([i, x]) => [i, x.p]);
-      this.cs?.forEach(c => c.open && c.send({ k: 'all', a }));
+      this.cs?.forEach(c => c.open && c.send({ k: 'all', a, h: this.id }));
     }, 60);
   }
   /* the relay gathers small changes and passes them on together; in a full room a little less often */
@@ -466,11 +598,15 @@ class PeerRoom extends Room {
       this.cs.forEach(c => c.open && c.send({ k: 'm', t, d, i: this.id }));
     } else if (this.c?.open) this.c.send({ k: 'm', t, d });
   }
-  leave() {
+  sendTo(id, t, d) {
+    if (this.hub) this.cs.get(id)?.send({ k: 'm', t, d, i: this.id });
+    else if (this.c?.open) this.c.send({ k: 'm', t, d, to: id });
+  }
+  leave(why = 'left') {
     if (this.over) return;
     clearInterval(this.iv);
     removeEventListener('pagehide', this.bye);
-    this.done('left');
+    this.done(why);
     try {
       this.pr.destroy();
     } catch {}
@@ -507,12 +643,17 @@ export async function openRoom(code, { create = false, again = false, role = 'st
         } catch (e) {
           if (!create || e?.type !== 'unavailable-id' || n > 3) throw e;
           if (again) {
-            create = false; // my own class is still open on another phone: join it, as its host
+            create = false; // my own class is still open on another phone: join it, and lead it again
+            first.host = 1;
             continue;
           }
           code = newCode(); // somebody else is using that code: never walk into their class
         }
     }
+  }
+  if (R.over) {
+    net.why = R.ended;
+    throw new Error(R.ended === 'out' ? 'The host has removed you from that room' : 'Could not connect. Try again.');
   }
   R.onEnd(w => {
     if (net.room === R) {

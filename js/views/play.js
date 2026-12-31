@@ -5,6 +5,7 @@ import { S, save, gain, checkBadges } from '../store.js';
 import { net, board, onClaude } from '../net.js';
 import { missing, MODULES } from '../content.js';
 import { roomPanel } from './class.js';
+import { gameMic } from '../callui.js';
 import { stars, played, record, win, counted, table, roomTable, meet, challenge, challengeLink } from '../league.js';
 import * as snd from '../sound.js';
 
@@ -133,6 +134,8 @@ async function game(id, rival) {
     race = h('div.race', { 'aria-hidden': 'true' });
   sound.append(icon(S.set.sound ? 'sound' : 'mute'));
   root.append(hud, race);
+  const mic = gameMic(); // in a call you can talk while you play
+  sound.before(mic.node);
   let stop = null,
     rid = 0,
     live = false,
@@ -574,6 +577,7 @@ async function game(id, rival) {
       off?.();
       stateOff?.();
       un();
+      mic.kill();
     },
   };
 }
