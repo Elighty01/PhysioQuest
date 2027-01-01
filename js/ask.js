@@ -1,6 +1,6 @@
 // One question, five kinds: choice, true or false, number, put in order, and tap it on the 3D model.
-import { h, icon, btn, shuffle, rng, S as T } from './ui.js';
-import { S, gain, save } from './store.js';
+import { h, icon, btn, put, shuffle, rng, S as T } from './ui.js';
+import { S, gain, missed, mended } from './store.js';
 import { stage } from './stage.js';
 import { partName } from './models.js';
 import * as snd from './sound.js';
@@ -28,10 +28,9 @@ export function question(q, { onDone, n, quiet, seed, tap } = {}) {
       S.ans[q.key] = 1;
       gain(XP, '');
     }
-    if (!ok) {
-      S.miss ||= {};
-      S.miss[q.key] = Date.now();
-      save();
+    if (!quiet) {
+      if (!ok) missed(q);
+      else if (!tries) mended(q.key);
     }
     onDone?.(ok && !tries, q);
   };
@@ -193,6 +192,35 @@ export function question(q, { onDone, n, quiet, seed, tap } = {}) {
     box.append(title, msg, start, out);
   }
   return box;
+}
+/* questions one after the other, with a bar above them. end(got) gets one true or false for each */
+export function series(box, qs, { end, above, last = 'See the result', quiet } = {}) {
+  const bar = h('div.bar', h('i')),
+    next = h('div'),
+    got = [];
+  const show = () => {
+    const n = got.length;
+    bar.style.setProperty('--w', (n / qs.length) * 100 + '%');
+    if (n >= qs.length) return end(got);
+    next.replaceChildren();
+    put(
+      box,
+      bar,
+      above?.(qs[n]),
+      question(qs[n], {
+        n: n + 1,
+        quiet,
+        seed: Math.random(),
+        onDone: ok => {
+          got.push(ok);
+          next.replaceChildren(btn(got.length < qs.length ? 'Next question' : last, show, { kind: 'red', icon: 'next' }));
+          next.firstChild.focus({ preventScroll: true });
+        },
+      }),
+      next,
+    );
+  };
+  show();
 }
 import { PARTS } from './parts.js';
 const others = (m, not) =>

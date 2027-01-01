@@ -56,6 +56,8 @@ export function alone(part) {
 const KIND = { muscle: 'Muscle', bone: 'Bone', nerve: 'Nerve', artery: 'Artery', vein: 'Vein' };
 const TRY = ['Diaphragm', 'Biceps', 'Femur', 'Vagus nerve', 'Common carotid', 'Sciatic', 'Achilles', 'Rotator cuff', 'L4', 'Pituitary'];
 export const atlas = () => import('./atlas.js');
+/* a structure that another page asks the Body page to show as soon as the model is there */
+export const want = { e: null };
 /* a sheet to find a structure by name; found(entry) gets { label, part, i } */
 export async function finder(found) {
   const A = await atlas(),

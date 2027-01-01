@@ -1,6 +1,6 @@
 import { h, icon, plate, S as T } from '../ui.js';
 import { MODULES, mod, loadModule, missing } from '../content.js';
-import { S, done } from '../store.js';
+import { S, done, due, today } from '../store.js';
 import { card, nextLesson } from './body.js';
 import { LABS } from '../labs/index.js';
 import { GAMES } from '../games/index.js';
@@ -42,6 +42,7 @@ async function list() {
       h('p.muted', `${n} of 56 lessons finished. Each lesson takes about eight minutes, and the model acts it out as you read.`),
       h('div.bar', { style: { '--w': (n / 56) * 100 + '%', 'max-width': '420px' } }, h('i')),
       nx && h('div', h('a.btn.red', { href: '#l-' + nx.key.replace('/', '-') }, n ? 'Continue: ' : 'Start: ', nx.title, icon('next'))),
+      ways(),
       h(
         'div.mods',
         lines.flatMap(l => [h('div.linehead', h('h2', l), h('p', sub[l])), ...MODULES.filter(m => m.line === l).map(card)]),
@@ -49,6 +50,27 @@ async function list() {
     ),
   };
 }
+/* other ways into the same course */
+export const ways = () => {
+  const d = S.daily?.d === today(),
+    miss = Object.keys(S.miss || {}).length,
+    cards = due().length;
+  return h(
+    'nav.ways',
+    { 'aria-label': 'More ways to learn' },
+    [
+      ['daily', 'flame', 'Today’s five', d ? `You had ${S.daily.s} of 5` : 'The same for everybody'],
+      ['know', 'body', 'What you know', miss ? `${miss} weak ${miss === 1 ? 'spot' : 'spots'} to fix` : 'See it on your body'],
+      cards > 0 && ['cards', 'cards', 'Flashcards', `${cards} ready now`],
+      ['stories', 'note', 'True stories', 'With their sources'],
+      ['examples', 'pen', 'Worked examples', 'Step by step'],
+      ['words', 'type', 'Words', 'In plain language'],
+      !cards && ['find', 'look', 'Search', 'Lessons, words, body'],
+    ]
+      .filter(Boolean)
+      .map(([to, ic, a, b]) => h('a', { href: '#' + to }, icon(ic, 26), h('b', a), h('small', b))),
+  );
+};
 const beatPath = i => ['M0 50H22l6-8 6 8h6l5 10 9-52 9 66 6-16h9', 'M0 50H20l6-9 6 9h8l5 8 9-46 9 60 6-14h9'][i % 2];
 async function modulePage(id) {
   const m = mod(id);

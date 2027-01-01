@@ -701,13 +701,27 @@ export function people() {
     const s = rules(),
       lead = R.isHost,
       l = [...R.list()].sort((a, b) => !!b.p.cl - !!a.p.cl || +isHost(b) - +isHost(a) || !!b.p.hand - !!a.p.hand || (a.p.j || 0) - (b.p.j || 0)),
-      k = JSON.stringify([lead, s.q, s.sp, s.out, l.map(p => [p.id, p.p.n, p.p.a, p.p.cl, !!p.p.hand, p.p.tk])]);
+      k = JSON.stringify([lead, s.q, s.sp, s.out, !!s.lk, l.map(p => [p.id, p.p.n, p.p.a, p.p.cl, !!p.p.hand, p.p.tk])]);
     if (k === key) return;
     key = k;
     put(
       top,
       lead && s.on && chip('Only I speak', !!s.q, () => K.only(!s.q), 'mic'),
       lead && s.on && !s.q && chip('Mute everyone', false, () => K.hush('all'), 'micoff'),
+      lead &&
+        chip(
+          s.lk ? 'The door is closed' : 'Close the door',
+          !!s.lk,
+          () =>
+            K.setRules({
+              lk: s.lk
+                ? null
+                : R.list()
+                    .map(p => p.p.id)
+                    .filter(Boolean),
+            }),
+          'out',
+        ),
     );
     put(
       list,

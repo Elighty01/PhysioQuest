@@ -276,5 +276,5 @@ export function fmtTime(s) {
   s = Math.max(0, Math.round(s));
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
-export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const reduced = () => document.documentElement.hasAttribute('data-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();

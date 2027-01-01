@@ -139,6 +139,18 @@ export function parse(text, id) {
       push({ t: 'deeper', title: t.slice(2), text: [] });
       continue;
     }
+    if (t.startsWith('& ')) {
+      const [title, when] = t
+        .slice(2)
+        .split('|')
+        .map(x => x.trim());
+      push({ t: 'story', title, when: when || '', text: [], shows: '', src: [] });
+      continue;
+    }
+    if (t.startsWith('# ')) {
+      push({ t: 'example', title: t.slice(2), text: [], steps: [], end: '' });
+      continue;
+    }
     if (t.startsWith('$ ')) {
       const [k, tid, ...r] = words(t.slice(2));
       push({ t: 'link', kind: k, id: tid, text: [r.join(' ')] });
@@ -178,6 +190,23 @@ export function parse(text, id) {
         B.pairs.push([a, b]);
       } else if (t.startsWith('! ')) B.breaks = t.slice(2);
       else para(B, t);
+      continue;
+    }
+    if (B?.t === 'story') {
+      if (t.startsWith('! ')) B.shows = t.slice(2);
+      else if (t.startsWith(': ')) {
+        const [name, url] = t
+          .slice(2)
+          .split(' | ')
+          .map(x => x.trim());
+        B.src.push([name, /^https:\/\//.test(url) ? url : '']);
+      } else B.text.push(t); // here every line is a paragraph
+      continue;
+    }
+    if (B?.t === 'example') {
+      if (/^\d+\. /.test(t)) B.steps.push(t.replace(/^\d+\. /, ''));
+      else if (t.startsWith('= ')) B.end = t.slice(2);
+      else B.text.push(t);
       continue;
     }
     if (B?.t === 'key') {
@@ -240,6 +269,9 @@ export const plainText = L =>
             ...(b.pairs || []).map(p => p.join(' is like ')),
             b.breaks,
             ...(b.rows || []).map(r => (Array.isArray(r) ? r.join(': ') : r)),
+            ...(b.steps || []),
+            b.end,
+            b.shows,
           ],
     ),
   ]

@@ -7,6 +7,7 @@ import { attend, setAccount, me, counted } from './league.js';
 import { MOVED } from './games/index.js';
 import * as snd from './sound.js';
 import { reader } from './tutor.js';
+import { look } from './look.js';
 const TABS = [
   ['body', 'Body', 'body'],
   ['learn', 'Learn', 'learn'],
@@ -32,6 +33,28 @@ const V = {
   me: () => import('./views/me.js'),
   cards: () => import('./views/me.js'),
   about: () => import('./views/me.js'),
+  find: () => import('./find.js').then(m => ({ view: m.findPage })),
+  words: () => import('./words.js').then(m => ({ view: m.wordsPage })),
+  stories: () => import('./tales.js').then(m => ({ view: m.storiesPage })),
+  examples: () => import('./tales.js').then(m => ({ view: m.examplesPage })),
+  know: () => import('./views/know.js'),
+  daily: () => import('./views/daily.js'),
+  weak: () => import('./views/daily.js'),
+  faceoff: () => import('./views/faceoff.js'),
+};
+/* pages without a tab of their own: which tab lights up */
+const UNDER = {
+  cards: 'me',
+  about: 'me',
+  ranks: 'play',
+  faceoff: 'play',
+  find: 'learn',
+  words: 'learn',
+  stories: 'learn',
+  examples: 'learn',
+  know: 'learn',
+  daily: 'learn',
+  weak: 'learn',
 };
 export function parseHash(x = location.hash.slice(1) || 'body') {
   try {
@@ -41,10 +64,7 @@ export function parseHash(x = location.hash.slice(1) || 'body') {
   const room = x.match(/^r-([a-z0-9]{3,6})$/i); // an invitation to a room
   if (room) return { v: 'class', code: room[1].toUpperCase(), tab: 'class' };
   const m = x.match(/^(lab|m|l|q|s|g|c|t)-(.+)$/);
-  if (!m)
-    return Object.hasOwn(V, x) && x.length > 1 && x !== 'lab'
-      ? { v: x, tab: ['cards', 'about'].includes(x) ? 'me' : x === 'ranks' ? 'play' : x }
-      : { v: 'body', tab: 'body' };
+  if (!m) return Object.hasOwn(V, x) && x.length > 1 && x !== 'lab' ? { v: x, tab: UNDER[x] || x } : { v: 'body', tab: 'body' };
   const [, k, r] = m;
   if (k === 'l') {
     const i = r.indexOf('-');
@@ -134,6 +154,7 @@ export function head() {
   $('#top-r').replaceChildren(
     ...[
       room && h('a.live', { href: '#class', 'aria-label': `Room ${room.code}, ${room.list().length} here` }, h('i'), room.code),
+      h('a.icon', { href: '#find', 'aria-label': 'Search' }, icon('look', 24)),
       st > 0 && h('span.streak', { title: `${st} day streak` }, icon('flame', 18), String(st)),
       h('a.xp', { href: '#me', 'aria-label': `${S.xp} XP, your rank is ${r.name}` }, face({ a: S.av }, 30), h('span', S.xp + ' XP')),
     ].filter(Boolean),
@@ -164,7 +185,9 @@ net.onChange(R => {
         ? 'You left the room'
         : net.why === 'out'
           ? 'The host has removed you from the room'
-          : 'The connection to the room was lost. Your points are kept: join again with the same code.',
+          : net.why === 'shut'
+            ? 'The host has closed the door of this room. Ask them to open it for you.'
+            : 'The connection to the room was lost. Your points are kept: join again with the same code.',
     );
     return;
   }
@@ -184,6 +207,14 @@ net.onChange(R => {
       if (location.hash !== '#ranks') location.hash = 'ranks';
     }
     if (!st || R.isHost) return;
+    if (st.m === 'read' && st.r !== started && /^[a-z]+\/[a-z-]+$/.test(st.l)) {
+      started = st.r;
+      const to = 'l-' + st.l.replace('/', '-');
+      if (location.hash !== '#' + to) {
+        toast(`${R.host.p.n || 'The host'} opens a lesson for everyone`);
+        location.hash = to;
+      }
+    }
     if (st.m === 'game' && !st.fin && st.r !== started && /^[a-z]{3,12}$/.test(st.g)) {
       started = st.r;
       if (counted(R.code, st.r)) return; // finished before a reload
@@ -272,6 +303,7 @@ uid().then(id => {
   setAccount(id);
   net.room?.set({ id: me() });
 });
+look();
 shell();
 const dropped = SITE && (await old().catch(() => 0));
 route();

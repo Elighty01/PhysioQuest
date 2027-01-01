@@ -1,7 +1,7 @@
 // The Play page, and the frame around every game: intro, countdown, the race against others, the result.
 import { h, icon, btn, plate, face, clamp, toast, sheet, S as T } from '../ui.js';
 import { GAMES, MOVED } from '../games/index.js';
-import { S, save, gain, checkBadges } from '../store.js';
+import { S, save, gain, checkBadges, today } from '../store.js';
 import { net, board, onClaude } from '../net.js';
 import { missing, MODULES } from '../content.js';
 import { roomPanel } from './class.js';
@@ -90,6 +90,17 @@ function list() {
       h('h1', 'Play your way to the exam'),
       h('p.muted', 'Nine games, alone or together. Each one gives up to 1,000 points, and your best in every game counts for the leaderboard.'),
       me,
+      h(
+        'div.duo',
+        h('a.tile', { href: '#faceoff' }, icon('class', 34), h('h3', 'Face-off'), h('p', 'Two players, one phone between you. First to five.')),
+        h(
+          'a.tile',
+          { href: '#daily' },
+          icon('flame', 34),
+          h('h3', 'Today’s five'),
+          h('p', S.daily?.d === today() ? `You had ${S.daily.s} of 5. Send it to a friend.` : 'The same five questions for everybody.'),
+        ),
+      ),
       h(
         'div.gcards',
         Object.entries(GAMES).map(([id, g]) => {

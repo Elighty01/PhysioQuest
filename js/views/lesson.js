@@ -1,11 +1,16 @@
 // The lesson reader. The 3D model stays in view and acts out each step as you scroll to it.
-import { h, $$, icon, btn, chip, P, S as T, rich, sheet, toast, plate, reduced } from '../ui.js';
+import { h, $$, icon, btn, P, S as T, toast, plate, reduced } from '../ui.js';
 import { stage, noThree } from '../stage.js';
 import { partInfo } from '../models.js';
-import { loadModule, MODULES, plainText, missing } from '../content.js';
+import { loadModule, MODULES, missing } from '../content.js';
 import { S, save, addCards, gain } from '../store.js';
 import { question } from '../ask.js';
-import { reader, ai, askTutor, aiError } from '../tutor.js';
+import { tale, example } from '../tales.js';
+import { mark } from '../words.js';
+import { goal } from '../find.js';
+import { together } from '../together.js';
+import { reader } from '../tutor.js';
+import { tutorSheet } from '../tutorsheet.js';
 import { LABS } from '../labs/index.js';
 import { GAMES } from '../games/index.js';
 export async function view({ mod: m, id }) {
@@ -61,7 +66,13 @@ export async function view({ mod: m, id }) {
     load,
   );
   const body = [];
+  let class_ = null; // reading this lesson together with a room
   for (const b of L.blocks) {
+    const at = body.length;
+    draw(b);
+    if (body[at] && !b.el) b.el = body[at];
+  }
+  function draw(b) {
     if (b.t === 'step') {
       const e = h('section.step', b.title && T(b.title, 'h2'), prose(b.text));
       b.el = e;
@@ -95,8 +106,13 @@ export async function view({ mod: m, id }) {
     else if (b.t === 'mistake')
       body.push(h('section.box.mistake', h('h3', icon('close', 24), h('span', 'Easy to get wrong: ', T(b.title))), prose(b.text)));
     else if (b.t === 'deeper') body.push(h('details.deep', h('summary', icon('layers', 24), T(b.title), icon('down', 22)), h('div', prose(b.text))));
-    else if (b.t === 'q') body.push(question(b, { tap: !S.set.saver && stage.init() }));
-    else if (b.t === 'link') {
+    else if (b.t === 'story') body.push(tale(b));
+    else if (b.t === 'example') body.push(example(b));
+    else if (b.t === 'q') {
+      const e = question(b, { tap: !S.set.saver && stage.init(), onDone: ok => class_?.answered(b.key, ok) });
+      e.q = b.key;
+      body.push(e);
+    } else if (b.t === 'link') {
       const x = b.kind === 'lab' ? LABS[b.id] : GAMES[b.id];
       if (x)
         body.push(
@@ -180,6 +196,12 @@ export async function view({ mod: m, id }) {
     );
   }
   const node = h('div.lesson.paper', st, text);
+  mark(text);
+  for (const e of body)
+    if (e.tagName === 'DETAILS') {
+      e.shown = () => (e.open ? 1 : 0);
+      e.reveal = n => (e.open = !!n);
+    }
   const closeInfo = () => {
     info?.remove();
     info = null;
@@ -225,7 +247,9 @@ export async function view({ mod: m, id }) {
       done();
       return;
     }
-    const els = $$('.ltext h1,.ltext .hook,.step h2,.step p,.step li,.box h3,.box p,.box li,.ticks li', node).filter(e => !e.closest('.q,details'));
+    const els = $$('.ltext h1,.ltext .hook,.step h2,.step p,.step li,.box h3,.box p,.box li,.ticks li', node).filter(
+      e => !e.closest('.q,details,[hidden],.src,.kind'),
+    );
     const top = st.getBoundingClientRect().bottom,
       from = Math.max(
         0,
@@ -297,10 +321,24 @@ export async function view({ mod: m, id }) {
         }
         choose();
       };
+      if (goal.key === L.key) {
+        // from the search: go to the passage that was found
+        const e = L.blocks[goal.b]?.el;
+        goal.key = null;
+        if (e) {
+          if (e.tagName === 'DETAILS') e.open = true;
+          setTimeout(() => {
+            scrollTo(0, e.getBoundingClientRect().top + scrollY - (innerWidth >= 900 ? 40 : st.offsetHeight + 18));
+            e.classList.add('hit-here');
+          }, 60);
+        }
+      }
       sc = () => {
         cancelAnimationFrame(sc.r);
         sc.r = requestAnimationFrame(choose);
       };
+      class_ = together(L.key, [text.querySelector('header'), ...body, end], st);
+      st.append(class_.bar);
       addEventListener('scroll', sc, { passive: true });
       addEventListener('resize', sc);
       if (S.set.saver) {
@@ -322,117 +360,9 @@ export async function view({ mod: m, id }) {
       removeEventListener('scroll', sc);
       removeEventListener('resize', sc);
       reader.stop();
+      class_?.kill();
       stage.asking?.();
       stage.unmount(st);
     },
   };
-}
-/* the tutor, in the context of a lesson */
-const talks = new Map();
-const LANG = ['Nigerian Pidgin', 'Yoruba', 'Hausa', 'Igbo', 'French', 'Arabic', 'Swahili', 'Spanish', 'Portuguese', 'Hindi'];
-export async function tutorSheet(L, M, first) {
-  const key = L?.key || 'free',
-    turns = talks.get(key) || [];
-  talks.set(key, turns);
-  const list = h('div.talk', { 'aria-live': 'polite' }),
-    inp = h('textarea', { id: 'ask-box', 'aria-label': 'Your question', placeholder: 'Ask anything about this lesson', rows: 2 });
-  let ctl = null;
-  const bub = (r, t) => {
-    const d = h('div.msg' + (r === 'user' ? '.me' : ''));
-    if (r === 'user') d.textContent = t;
-    else d.innerHTML = rich(t);
-    return d;
-  };
-  turns.forEach(t => list.append(bub(t.role, t.content)));
-  const lang = h(
-    'select',
-    { id: 'ask-lang', 'aria-label': 'Explain in another language' },
-    h('option', { value: '' }, 'Explain in another language…'),
-    LANG.map(l => h('option', { value: l }, l)),
-  );
-  lang.onchange = () => {
-    if (lang.value) {
-      send(`Explain the main idea of this lesson in ${lang.value}, in simple words. Keep the scientific terms in English in brackets.`);
-      lang.value = '';
-    }
-  };
-  const bSend = h('button.btn.red', { type: 'button', 'aria-label': 'Send', onclick: () => (ctl ? ctl.abort() : send()) }, icon('send')),
-    busy = on => {
-      bSend.replaceChildren(icon(on ? 'close' : 'send'));
-      bSend.setAttribute('aria-label', on ? 'Stop' : 'Send');
-    };
-  const send = async text => {
-    text = (text || inp.value).trim();
-    if (!text) return;
-    inp.value = '';
-    ctl?.abort();
-    const my = (ctl = new AbortController());
-    turns.push({ role: 'user', content: text });
-    const out = bub('assistant', 'Thinking…');
-    list.append(bub('user', text), out);
-    out.scrollIntoView({ block: 'nearest' });
-    busy(true);
-    try {
-      const r = await askTutor(turns.slice(-11), {
-        context: L ? plainText(L) : 'General physiology.',
-        signal: my.signal,
-        onText: ({ text }) => {
-          out.innerHTML = rich(text);
-        },
-      });
-      out.innerHTML = rich(r);
-      turns.push({ role: 'assistant', content: r });
-    } catch (e) {
-      turns.splice(
-        turns.findIndex(t => t.content === text && t.role === 'user'),
-        1,
-      );
-      const t = e.text || aiError(e);
-      if (t) out.textContent = t;
-      else out.remove();
-    }
-    if (ctl === my) {
-      ctl = null;
-      busy(false);
-    }
-  };
-  const quick = [
-    ['Explain it more simply', 'Explain the main idea of this lesson more simply, as if I had never studied biology.'],
-    ['Another comparison', 'Give me a different everyday comparison for the main idea, and say where it breaks.'],
-    ['Why does it matter?', 'Give me one real situation or illness where this matters, and trace the cause step by step.'],
-    ['Test me', 'Ask me one exam-style question on this lesson. Wait for my answer, then mark it.'],
-  ];
-  const tools = h(
-      'div.stack',
-      h(
-        'div.scroll',
-        quick.map(([a, b]) => chip(a, false, () => send(b))),
-      ),
-      h('div.say', inp, bSend),
-      lang,
-      h(
-        'p.muted',
-        { style: { 'font-size': '15px' } },
-        'Answers are written by Claude and count towards your own Claude usage. Check anything important with your tutor.',
-      ),
-    ),
-    s = sheet('Ask the tutor', h('div.stack', list, tools), { onclose: () => ctl?.abort() });
-  inp.onkeydown = e => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      send();
-    }
-  };
-  const there = await Promise.race([ai, new Promise(r => setTimeout(() => r(null), 9000))]);
-  if (!there) {
-    tools.remove();
-    list.replaceChildren(
-      h(
-        'p',
-        'The AI tutor answers when this page is opened on claude.ai. Here you still have three good helpers: tap a part of the model to hear what it does, open “Go deeper” in the lesson, or bring your question to Class.',
-      ),
-      h('a.btn', { href: '#class' }, 'Open Class'),
-    );
-  } else if (first) send(first);
-  return s;
 }

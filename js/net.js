@@ -87,8 +87,10 @@ class Room {
     queueMicrotask(() => {
       this.tq = false;
       if (this.over) return;
-      if (this.barred(this.p)) return this.leave('out');
-      if (this.hub) for (const x of this.people.values()) if (!x.me && this.barred(x.p) && this.cs.has(x.id)) this.refuse(this.cs.get(x.id));
+      const no = this.barred(this.p);
+      if (no) return this.leave(no);
+      if (this.hub)
+        for (const x of this.people.values()) if (!x.me && this.barred(x.p) && this.cs.has(x.id)) this.refuse(this.cs.get(x.id), this.barred(x.p));
       this.succeed();
       const l = this.list();
       this.L.people.forEach(f => {
@@ -129,11 +131,14 @@ class Room {
   }
   /* the earliest claim leads. Clocks of phones differ, so a new claim is always made later than the last one */
   claim = () => Math.max(Date.now(), (this.since || 0) + 1);
-  /* has the host sent this person out? s.out holds a pair for each of them: player and name */
+  /* may this person not be here? 'out': the host has sent them away. s.out holds a pair for each of them: player and name.
+     'shut': the host has closed the door. s.lk holds the players who were inside then, and only they may come back */
   barred(p) {
     const h = this.host,
-      l = (h ? h.p.s : this.was)?.out;
-    return Array.isArray(l) && !!p.id && p.id !== h?.p.id && l.some(x => x?.[0] === p.id);
+      s = h ? h.p.s : this.was;
+    if (!p.id || p.id === h?.p.id) return '';
+    if (Array.isArray(s?.out) && s.out.some(x => x?.[0] === p.id)) return 'out';
+    return Array.isArray(s?.lk) && !s.lk.includes(p.id) ? 'shut' : '';
   }
   heirs = () => ({ foc: null, ...this.was, m: '3d', model: this.was?.model || 'heart-open', ctl: null, v: null });
   done(why) {
@@ -424,7 +429,7 @@ class PeerRoom extends Room {
           else if (m.k === 'mv') this.lost(m.to);
           else if (m.k === 'out') {
             met();
-            this.leave('out');
+            this.leave(m.w === 'shut' ? 'shut' : 'out');
           }
         });
       };
@@ -534,7 +539,8 @@ class PeerRoom extends Room {
   fromClient(c, m) {
     this.heard.set(c.peer, Date.now());
     if (m?.k === 'p') {
-      if (this.barred(safe(m.p))) return this.refuse(c);
+      const no = this.barred(safe(m.p));
+      if (no) return this.refuse(c, no);
       this.cs.set(c.peer, c);
       this.people.set(c.peer, { id: c.peer, me: false, p: safe(m.p), at: Date.now() });
       this.cast();
@@ -552,10 +558,10 @@ class PeerRoom extends Room {
       if (!m.to) this.cs.forEach(o => o.open && o.send({ ...m, i: c.peer }));
     } else if (m?.k === 'r' && this.cs.has(c.peer)) this.onDirect?.(safe(m.d), c.peer);
   }
-  refuse(c) {
+  refuse(c, w = 'out') {
     if (c.out) return;
     c.out = true;
-    c.send({ k: 'out' });
+    c.send({ k: 'out', w });
     setTimeout(() => {
       this.heard.delete(c.peer);
       this.drop(c.peer);
@@ -653,7 +659,10 @@ export async function openRoom(code, { create = false, again = false, role = 'st
   }
   if (R.over) {
     net.why = R.ended;
-    throw new Error(R.ended === 'out' ? 'The host has removed you from that room' : 'Could not connect. Try again.');
+    throw new Error(
+      { out: 'The host has removed you from that room', shut: 'The host has closed the door of that room. Ask them to open it for you.' }[R.ended] ||
+        'Could not connect. Try again.',
+    );
   }
   R.onEnd(w => {
     if (net.room === R) {
