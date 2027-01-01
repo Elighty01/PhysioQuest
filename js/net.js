@@ -4,6 +4,8 @@
 //  local   other tabs on this device (used for testing, or with ?net=local)
 import { S } from './store.js';
 import { me, record, seat, setShared } from './league.js';
+import { Line, roomName, wake } from './far/line.js';
+import { Detours } from './detour.js';
 const use = async n => {
   try {
     return window.claude?.use ? await Promise.race([window.claude.use(n), new Promise(r => setTimeout(() => r(null), 9000))]) : null;
@@ -269,7 +271,12 @@ const loadPeer = () =>
 const pause = ms => new Promise(r => setTimeout(r, ms)),
   NOROOM = 'No room with that code is open',
   NOLINK =
-    'Could not connect to that room. Some mobile networks block direct links between phones. Try again, or put both phones on Wi-Fi. The person who opened the room can also add a relay: tap the picture at the top right, then look for Calls.';
+    'Could not connect to that room. This network blocks direct links between phones, and the class server that could help did not answer. Try again in a minute, or use Wi-Fi.';
+/* The class server, the one that Bodybase uses too. Phones that cannot reach each other meet there, and it helps calls. A room opens without waiting
+   for it. To use another, set window.PQ_ROOMS to its address before the app starts; '' means none */
+export const classServer = () => window.PQ_ROOMS ?? 'bodybase-rooms.onrender.com';
+/* it sleeps when nobody needs it, and takes up to a minute to answer again */
+export const wakeServer = () => !onClaude && wake(classServer());
 /* STUN servers only tell a device its own address on the internet. PeerJS also names two relays, but they were switched off in 2023.
    Who has a relay (TURN) enters it under Settings on the device that opens the room: that one alone needs it */
 export const servers = () => {
@@ -280,21 +287,53 @@ export const servers = () => {
   ];
 };
 let seal = null;
+const NOPEER = { on() {}, destroy() {}, destroyed: true };
 class PeerRoom extends Room {
   // a star: whoever opened the room relays for everyone; if they vanish, the next in line takes over
-  static async open(code, first, create) {
+  static async open(code, first, create, say) {
     const R = new PeerRoom(code, 'peer');
     Object.assign(R.p, first);
+    R.say = say || (() => {});
+    R.meet();
+    try {
+      await R.begin(create);
+    } catch (e) {
+      R.part();
+      throw e;
+    }
+    return R;
+  }
+  async begin(create) {
+    const R = this;
     await loadPeer();
     /* Every connection needs a certificate. When a busy phone makes it at the last moment, Chrome now and then fails to answer a call
        ("no identity available"), so one is made beforehand and serves for all */
     seal ||= await RTCPeerConnection.generateCertificate?.({ name: 'ECDSA', namedCurve: 'P-256' }).catch(() => null);
     await R.link(create, true);
-    if (R.over) return R;
+    if (R.over) return;
     R.tick = Date.now();
     R.iv = setInterval(() => R.beat(), 3000);
     addEventListener('pagehide', (R.bye = () => R.leave()));
-    return R;
+  }
+  /* The line to the class server. In its state the device that holds the room says so (h: since when), and in the state of the room everyone
+     says who they are there (l) */
+  async meet() {
+    const at = classServer(),
+      name = at && (await roomName('p', this.code).catch(() => ''));
+    if (!name || this.over || this.gone) return;
+    const L = (this.line = new Line(at, name));
+    this.round = new Detours(L, c => (this.hub && this.greet ? this.greet(c) : c.close()));
+    if (this.hub) L.set({ h: Date.now() });
+    L.on('news', w => w === 'in' && this.p.l !== L.id && this.set({ l: L.id }));
+  }
+  part() {
+    this.gone = true;
+    this.round?.end();
+    this.line?.close();
+  }
+  done(why) {
+    super.done(why);
+    setTimeout(() => this.part(), 300); // the last words must get there first
   }
   opts() {
     const o = window.PQ_PEER || {}; // set window.PQ_PEER to use your own signalling server
@@ -327,9 +366,20 @@ class PeerRoom extends Room {
       try {
         return this.serve(await this.make(this.hid));
       } catch (e) {
+        if (e?.type !== 'unavailable-id' && (await this.vacant(fresh))) return this.serve(NOPEER);
         if (fresh || e?.type !== 'unavailable-id') throw e;
       }
     await this.join(this.hid, fresh ? 20000 : wait); // the first link can take a while on mobile data
+  }
+  /* The service that brings two devices together (PeerJS) does not answer. When the class server does, and nobody holds the room there, the room
+     can do without the other one */
+  async vacant(fresh) {
+    const end = Date.now() + (fresh ? 60000 : 5000);
+    while (!this.over && !this.line?.up && !this.line?.over && Date.now() < end) {
+      if (fresh) this.say('The connection service does not answer. Trying the class server, which can take a minute…');
+      await pause(300);
+    }
+    return !!this.line?.up && !this.holder();
   }
   serve(pr) {
     this.pr = pr;
@@ -343,12 +393,14 @@ class PeerRoom extends Room {
     this.held = 0;
     this.hubId = this.id;
     this.people = new Map([[this.id, { id: this.id, me: true, p: { ...this.p }, at: Date.now() }]]);
-    pr.on('connection', c => {
+    this.greet = c => {
       const gone = () => (this.cs.get(c.peer) || c) === c && this.drop(c.peer); // not when they came in by a second call
       c.on('data', m => this.fromClient(c, m));
       c.on('close', gone);
       c.on('error', gone);
-    });
+    };
+    pr.on('connection', this.greet);
+    this.line?.set({ h: Date.now() });
     pr.on('disconnected', () => {
       if (!this.over && !this.busy && !pr.destroyed)
         // not when the address was given up on purpose
@@ -375,43 +427,21 @@ class PeerRoom extends Room {
     }
     if (host && !this.over) this.set({ host, s: this.host?.p.s || s || this.heirs() });
   }
+  /* Two ways lead to the one who holds the room: straight from device to device, and, where the network does not allow that, by the class
+     server. The first connection that stands is kept */
   async reach(hid, wait) {
     this.hub = false;
-    const pr = (this.pr = await this.make(null));
-    this.id = pr.id;
-    let met; // everyone who is there has been introduced
-    const all = new Promise(r => (met = r));
+    this.line?.set({ h: null });
     this.c = null;
-    await new Promise((ok, no) => {
-      let next = 0;
-      const end = setTimeout(() => {
-          clearTimeout(next);
-          pr.destroy();
-          no(new Error(NOLINK));
-        }, wait), // a wrong code is refused at once, so this is a room that cannot be reached
-        calm = () => {
-          clearTimeout(end);
-          clearTimeout(next);
-        };
-      pr.on('error', e => {
-        if (this.c) return;
-        calm();
-        no(e.type === 'peer-unavailable' ? new Error(NOROOM) : e);
-      });
-      /* no answer after a while: call once more. The first of the calls that gets through is kept */
-      const dial = () => {
-        const c = pr.connect(hid, { reliable: true });
-        next = setTimeout(dial, 6500);
-        c.on('open', () => {
-          if (this.c) return c.close();
-          this.c = c;
-          calm();
-          this.at = Date.now();
-          this.news = null;
-          c.send({ k: 'p', p: this.p });
-          ok();
-          this.linked();
-        });
+    let met; // everyone who is there has been introduced
+    const all = new Promise(r => (met = r)),
+      t0 = Date.now(),
+      use = (c, id) => {
+        if (this.c || this.over || this.gone) return c.close();
+        this.c = c;
+        this.id = id;
+        this.at = Date.now();
+        this.news = null;
         c.on('close', () => this.c === c && this.lost());
         c.on('data', m => {
           if (this.c !== c) return;
@@ -432,10 +462,74 @@ class PeerRoom extends Room {
             this.leave(m.w === 'shut' ? 'shut' : 'out');
           }
         });
+        c.send({ k: 'p', p: this.p });
+        this.linked();
+      };
+    await new Promise((ok, no) => {
+      let why = null, // why there is no direct way
+        late = t0 + 5000; // the direct way is the better one, so it has five seconds
+      const stop = e => {
+        clearInterval(iv);
+        e ? no(e) : ok();
+      };
+      const iv = setInterval(() => {
+        if (this.c) return stop();
+        const t = Date.now(),
+          L = this.line;
+        if (this.over || this.gone) return stop(new Error(NOLINK));
+        if (why && (!L || L.over || (why.message === NOROOM && !this.holder() && (L.up || t - t0 > 4000)))) return stop(why); // a wrong code is refused soon
+        if (why) late = Math.min(late, t);
+        if (t > late && L?.up && !this.calling) this.around(use);
+        /* A class server that sleeps takes a while to answer. When somebody comes in for the first time it is worth the wait */
+        const waking = wait > 15000 && L && !L.up && !L.over && classServer();
+        if (t > late && waking)
+          this.say('This network does not let the two phones connect directly. Trying the class server, which can take a minute…');
+        if (t - t0 > (waking ? 75000 : wait)) stop(why || new Error(NOLINK));
+      }, 120);
+      this.straight(hid, t0 + wait, use).catch(e => (why = e));
+    });
+    await Promise.race([all, pause(2500)]);
+  }
+  /* straight from device to device. Gives up when the one who holds the room is not there, or does not answer in time */
+  async straight(hid, end, use) {
+    const pr = (this.pr = await this.make(null));
+    await new Promise((_, no) => {
+      let next = 0;
+      pr.on('error', e => {
+        clearTimeout(next);
+        if (!this.c) no(e.type === 'peer-unavailable' ? new Error(NOROOM) : e);
+      });
+      /* no answer after a while: call once more. The first of the calls that gets through is kept */
+      const dial = () => {
+        if (this.c || pr.destroyed) return;
+        if (Date.now() > end) {
+          pr.destroy();
+          return no(new Error(NOLINK));
+        }
+        const c = pr.connect(hid, { reliable: true });
+        next = setTimeout(dial, 6500);
+        c?.on('open', () => {
+          clearTimeout(next);
+          use(c, pr.id);
+        });
       };
       dial();
     });
-    await Promise.race([all, pause(2500)]);
+  }
+  /* who holds the room, as the class server knows it: the newest first, because one who has vanished is still listed for a moment */
+  holder = () => (this.line?.up ? [...this.line.people].filter(([, s]) => s?.h > 0).sort((a, b) => b[1].h - a[1].h) : [])[0] || null;
+  async around(use) {
+    this.calling = true;
+    const L = [...this.line.people].filter(([, s]) => s?.h > 0).sort((a, b) => b[1].h - a[1].h);
+    for (const [id] of L) {
+      const c = !this.c && (await this.round.call(id));
+      if (c) {
+        use(c, c.me);
+        break;
+      }
+    }
+    if (!L.length) await pause(300);
+    this.calling = false;
   }
   /* The call (call.js) uses the direct connections of the room. direct: a word to one device only. The one that holds the room can
      speak to each of the others, and they to it. gen counts the connections: a new number means that everything starts afresh */
@@ -507,6 +601,8 @@ class PeerRoom extends Room {
                 .findIndex(x => x.id === this.id),
             );
     try {
+      this.c?.close();
+      for (const c of [...(this.round?.C.values() || [])]) c.close();
       this.pr.destroy();
     } catch {}
     const mine = to === this.id; // the address is free as soon as the one who holds it has let go
@@ -613,6 +709,7 @@ class PeerRoom extends Room {
     clearInterval(this.iv);
     removeEventListener('pagehide', this.bye);
     this.done(why);
+    this.round?.end();
     try {
       this.pr.destroy();
     } catch {}
@@ -630,7 +727,7 @@ export const net = {
     this.L.forEach(f => f(this.room));
   },
 };
-export async function openRoom(code, { create = false, again = false, role = 'student' } = {}) {
+export async function openRoom(code, { create = false, again = false, role = 'student', say } = {}) {
   net.room?.leave();
   net.room = null;
   code = cleanCode(code);
@@ -645,7 +742,7 @@ export async function openRoom(code, { create = false, again = false, role = 'st
       if (onClaude) throw new Error('Live rooms open for signed-in people this page is shared with. You can still play everything solo.');
       for (let n = 0; !R; n++)
         try {
-          R = await PeerRoom.open(code, first, create);
+          R = await PeerRoom.open(code, first, create, say);
         } catch (e) {
           if (!create || e?.type !== 'unavailable-id' || n > 3) throw e;
           if (again) {

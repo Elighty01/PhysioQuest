@@ -1,10 +1,18 @@
-// Voice, camera and screen in a live room, on the website. They travel over the direct connections which the room already has: the device
-// that holds the room (the hub, usually the tutor’s) takes in everyone’s voice and picture, and passes on to each of the others what they
-// need. So a student sends one stream and not one to every classmate, and whoever can reach the room can also take part in the call.
+// Voice, camera and screen in a live room, on the website. There are two ways:
+//
+//   near  over the direct connections which the room already has. The device that holds the room (the hub, usually the tutor’s) takes in
+//         everyone’s voice and picture, and passes on to each of the others what they need. That costs nothing, but it is a lot of work for one
+//         device and its internet, so it is the way for a small call
+//   far   by a video server: everyone sends one copy, and the others take it from there, however many they are. Or, where there is no video
+//         server, by the class server: the voice and small still pictures. See far/far.js. This is the way for a big call, and for phones that
+//         have no direct connection to the hub at all
+//
+// Everyone decides for themselves by which way they take part (route). The hub belongs to both sides and joins them: those who are near hear the
+// far ones through it, and its own voice on the far side carries the near ones along.
 //
 // What somebody sends is part of their state in the room, so that people who come later see it too:
-//   cl  { c: who this is in the call, a: voice on, v: camera on, s: shows a screen since }
-//   tk  is speaking just now
+//   cl  { c: who this is in the call, a: voice on, v: camera on, s: shows a screen since, f: takes part by the far way }
+//   tk  is speaking just now      l  who this is on the class server (net.js)
 // The host’s state holds the rules:
 //   on: the call is open since, q: only the host speaks, sp: those who were given the floor, big: whom everybody sees large,
 //   mt: link to a meeting elsewhere, out: people who were removed (see net.js)
@@ -12,10 +20,12 @@ import { net, onClaude } from './net.js';
 import { S } from './store.js';
 import { toast } from './ui.js';
 import * as snd from './sound.js';
+import { Far, prime } from './far/far.js';
 
 const KIND = ['audio', 'video', 'video', 'video', 'video', 'video'], // the lines of a connection: voice, camera, screen, more cameras
   CAM = [1, 3, 4, 5], // on these a student sees people
   REST = 180000, // a microphone that has been off for so long is let go
+  FEW = 4, // up to so many people everything goes through the device that holds the room, when that is possible
   now = () => Date.now(),
   key = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), x => (x % 36).toString(36)).join(''),
   good = x => typeof x === 'string' && /^[a-z0-9]{10}$/.test(x),
@@ -64,6 +74,42 @@ export const sharer = () =>
   inCall()
     .filter(p => p.p.cl.s > 0 && mayTalk(p))
     .sort((a, b) => b.p.cl.s - a.p.cl.s)[0] || null;
+
+/* ---------- the far way ---------- */
+const lid = p => (typeof p?.p.l === 'string' ? p.p.l : ''), // who somebody is on the class server
+  goesFar = p => !!p?.p.cl?.f && !!lid(p),
+  first = m => m?.getVideoTracks()[0] || null;
+const farOf = R =>
+  !R?.line || R.over
+    ? null
+    : (R.far ||= new Far({
+        line: R.line,
+        sound: snd.audio,
+        play: e => sound(e),
+        change: () => {
+          call.relay?.soon();
+          call.now?.soon();
+          call.tell();
+        },
+      }));
+const endFar = R => {
+  R?.far?.end();
+  if (R) R.far = null;
+};
+/* who spoke last, and so whose camera matters most: who is shown large, the host, then whoever spoke last */
+const spoke = new Map(), // who spoke last, and who has been speaking since when
+  since = new Map();
+function listen(all) {
+  const t = now();
+  for (const p of all) {
+    const c = p.p.cl.c;
+    if (!p.p.tk) since.delete(c);
+    else if (!since.has(c)) since.set(c, t);
+    else if (t - since.get(c) > 1000) spoke.set(c, t); // a cough does not count
+  }
+}
+const rank = p => (p.p.cl.c === rules().big ? 4e13 : isHost(p) ? 3e13 : spoke.get(p.p.cl.c) || 0),
+  byRank = l => [...l].sort((a, b) => rank(b) - rank(a)).map(p => p.p.cl.c);
 
 /* ---------- microphone and camera ---------- */
 const NAME = { audio: 'microphone', video: 'camera' };
@@ -216,8 +262,6 @@ class Relay {
     this.R = R;
     this.ls = new Map(); // the lines to the others, by the id of their connection
     this.mix = new Mix();
-    this.spoke = new Map(); // who spoke last, and who has been speaking since when
-    this.since = new Map();
     this.mine = []; // whose pictures the person at this device sees
     this.off = R.onPeople(() => this.soon());
     this.iv = setInterval(() => this.tick(), 1000);
@@ -301,12 +345,15 @@ class Relay {
     if (R.over || !R.hub) return;
     for (const [id, l] of this.ls) if (R.pcOf(id) !== l.pc) this.close(id);
     const all = inCall(),
+      far = farOf(R),
       ls = [...this.ls.values()].filter(l => {
         const p = R.people.get(l.id);
         l.c = p?.p.cl?.c;
         l.p = p;
-        return l.ok && good(l.c);
-      });
+        if (goesFar(p)) l.el.muted = true;
+        return l.ok && good(l.c) && !goesFar(p);
+      }),
+      fars = far ? all.filter(p => !p.me && goesFar(p)) : [];
     /* voices */
     const voices = new Map();
     if (me?.mic && me.a && mayTalk(me.me)) voices.set(me.c, me.a);
@@ -318,24 +365,22 @@ class Relay {
       l.el.muted = !(on && me);
       sound(l.el);
     }
-    this.mix.feed(voices);
-    /* cameras, the most important first: who is shown large, the host, then whoever spoke last */
-    for (const p of all) {
-      const c = p.p.cl.c;
-      if (!p.p.tk) this.since.delete(c);
-      else if (!this.since.has(c)) this.since.set(c, t);
-      else if (t - this.since.get(c) > 1000) this.spoke.set(c, t); // a cough does not count
+    const here = [...voices.keys()]; // what the far ones cannot get from anybody else: my voice, and those of the near ones
+    for (const p of fars) {
+      const track = p.p.cl.a && mayTalk(p) && far.track(lid(p));
+      if (track) voices.set(p.p.cl.c, track);
     }
+    if (far?.relayed) voices.set('~', far.relayed); // all that the class server brings, in one
+    this.mix.feed(voices);
+    /* cameras, the most important first */
+    listen(all);
     const line = c => ls.find(l => l.c === c),
-      rank = p => (p.p.cl.c === s.big ? 4e13 : isHost(p) ? 3e13 : this.spoke.get(p.p.cl.c) || 0),
-      cams = all
-        .filter(p => p.p.cl.v && (p.me ? me?.cam && me.v : line(p.p.cl.c)))
-        .sort((a, b) => rank(b) - rank(a))
-        .map(p => p.p.cl.c),
-      cam = c => (c === me?.c ? me.v : line(c).tx[1].receiver.track);
+      away = c => fars.find(p => p.p.cl.c === c),
+      cams = byRank(all.filter(p => p.p.cl.v && (p.me ? me?.cam && me.v : line(p.p.cl.c) || goesFar(p)))),
+      cam = c => (c === me?.c ? me.v : line(c)?.tx[1].receiver.track || first(far?.picture(lid(away(c)))));
     /* one screen */
     const sh = sharer()?.p.cl.c,
-      screen = !sh ? null : sh === me?.c ? me.s : line(sh)?.tx[2].receiver.track || null;
+      screen = !sh ? null : sh === me?.c ? me.s : line(sh)?.tx[2].receiver.track || first(far?.picture(lid(away(sh)), 's'));
     /* the more people, the smaller the pictures: a phone cannot send a good one to each of twenty */
     const phone = isPhone(),
       m = Math.max(1, ls.filter(l => l.want.n || l.want.sh).length),
@@ -372,7 +417,6 @@ class Relay {
         R.direct({ t: 'see', v: l.v, sh: show ? sh : null }, l.id);
       }
     }
-    this.mix.sweep();
     const mine = me
       ? seats(
           this.mine,
@@ -394,6 +438,43 @@ class Relay {
         R.direct({ t: 'cam', q }, l.id);
       }
     }
+    /* the far side: my voice with those of the near ones, my pictures, and the screen of somebody who is near */
+    if (far) {
+      far.silent = !me;
+      far.round({
+        to: fars.map(lid),
+        take: fars.map(p => {
+          const c = p.p.cl.c;
+          return {
+            id: lid(p),
+            a: mayTalk(p) && (!!me || ls.length > 0),
+            mic: !!p.p.cl.a,
+            v: seen.has(c) ? (large.has(c) ? 2 : 1) : 0,
+            s: sh === c && (!!wants?.sh || ls.some(l => l.want.sh)),
+            first: isHost(p),
+            talk: !!p.p.tk,
+          };
+        }),
+        voice: fars.length ? this.voiceFar(here, voices, me) : null,
+        rest: me?.a && !me.mic ? me.a : null,
+        camera: me?.cam ? me.v : null,
+        screen: sh && !away(sh) ? screen : null,
+        talk: !!R.p.tk,
+      });
+    }
+    this.mix.sweep();
+  }
+  /* what the far ones hear from this device */
+  voiceFar(who, voices, me) {
+    if (!who.length) return null;
+    const ac = (who.length > 1 || who[0] !== me?.c) && snd.audio();
+    if (ac?.state === 'running')
+      try {
+        return this.mix.bus(ac, '~far', who);
+      } catch (e) {
+        console.warn(e);
+      }
+    return voices.get(who.includes(me?.c) ? me.c : who[0]);
   }
   voiceFor(l, voices) {
     const who = [...voices.keys()].filter(c => c !== l.c);
@@ -406,15 +487,18 @@ class Relay {
         console.warn(e);
       }
     const h = this.R.host?.p.cl?.c; // one voice, or a browser that cannot mix just now: the host’s, or that of the last speaker
-    return voices.get(who.includes(h) ? h : who.sort((a, b) => (this.spoke.get(b) || 0) - (this.spoke.get(a) || 0))[0]);
+    return voices.get(who.includes(h) ? h : who.sort((a, b) => (spoke.get(b) || 0) - (spoke.get(a) || 0))[0]);
   }
   video(c) {
-    const l = [...this.ls.values()].find(x => x.ok && x.c === c);
-    return l && this.mine.includes(c) ? l.tx[1].receiver.track : null;
+    if (!this.mine.includes(c)) return null;
+    const l = [...this.ls.values()].find(x => x.ok && x.c === c),
+      p = byId(c);
+    return goesFar(p) ? first(this.R.far?.picture(lid(p))) : l ? l.tx[1].receiver.track : null;
   }
   screen(c) {
-    const l = [...this.ls.values()].find(x => x.ok && x.c === c);
-    return l ? l.tx[2].receiver.track : null;
+    const l = [...this.ls.values()].find(x => x.ok && x.c === c),
+      p = byId(c);
+    return goesFar(p) ? first(this.R.far?.picture(lid(p), 's')) : l ? l.tx[2].receiver.track : null;
   }
   end() {
     clearInterval(this.iv);
@@ -457,14 +541,17 @@ class Call {
     this.on = [];
     this.q = 1; // how large my picture is wanted
     this.since = now();
+    this.goes = 0; // since when I have been going over to the far way, and whether I have arrived
+    this.f = 0;
     this.job = Promise.resolve();
     this.el = speaker(true);
+    prime(snd.audio); // this runs in a tap
   }
   get me() {
     return this.R.people.get(this.R.id) || null;
   }
   get away() {
-    return this.R.busy || (!this.R.hub && !this.tx);
+    return this.R.busy || (!this.R.hub && !this.tx && !(this.f && this.R.far?.on));
   }
   /* one thing after the other: quick taps on two buttons must not cross */
   turn(f) {
@@ -517,8 +604,99 @@ class Call {
       this.hi = 0;
     }
     if (this.R.hub) this.wish();
-    else if (!this.tx) this.hello();
+    else this.route();
     call.tell();
+  }
+  soon() {
+    this.rt ||= setTimeout(() => {
+      this.rt = 0;
+      this.route();
+    }, 60);
+  }
+  /* By which way do I take part? Nobody is left without a voice while changing over: the old way goes on until the new one stands */
+  route() {
+    const R = this.R,
+      t = now();
+    if (this.over || R.busy || R.over) return;
+    if (this.a) this.a.enabled = this.mic; // on the far side a voice stays ready for a while after it was muted
+    if (R.hub) {
+      this.goes = 0;
+      if (this.f) this.arrive(0);
+      return call.relay?.soon();
+    }
+    const far = farOf(R),
+      hub = R.people.get(R.hubId),
+      round = !R.pcOf(), // there is no direct connection: I came in by the class server
+      others = inCall().filter(p => !p.me),
+      go = !!far && !!hub && (round ? far.on : far.both(lid(hub)) && (this.goes > 0 || others.length >= FEW));
+    if (!go) {
+      if (this.goes) {
+        this.goes = this.hi = 0;
+        this.arrive(0);
+      }
+      far?.round({ to: [], take: [] });
+      const wait = far && others.length >= FEW && t - this.since < 5000; // in a big call it is worth a moment to see whether there is a video server
+      if (!round && !this.tx && !wait && t - (this.hi || 0) > 5000) this.hello();
+      return;
+    }
+    this.goes ||= t;
+    /* whom I hear and see from there. Those who are near come with the voice of the hub */
+    listen(others);
+    const w = this.wants(),
+      hc = good(hub.p.cl?.c) ? hub.p.cl.c : '',
+      near = others.filter(p => p !== hub && !goesFar(p)),
+      there = others.filter(p => p === hub || goesFar(p)),
+      big = [w.big, rules().big],
+      v = seats(this.sees.v, byRank(there.filter(p => p.p.cl.v)), Math.min(w.n, 9), w.big),
+      sh = w.sh ? sharer()?.p.cl.c : '',
+      talks = p => !!p.p.cl?.a && mayTalk(p),
+      take = (there.includes(hub) ? there : [hub, ...there]).map(p => {
+        const c = p.p.cl?.c,
+          h = p === hub;
+        return {
+          id: lid(p),
+          a: h || mayTalk(p),
+          mic: talks(p) || (h && near.some(talks)),
+          v: c && v.includes(c) ? (big.includes(c) ? 2 : 1) : 0,
+          s: !!sh && sh !== this.c && (c === sh || (h && near.some(x => x.p.cl.c === sh))),
+          first: h || isHost(p),
+          talk: !!p.p.tk,
+        };
+      });
+    far.silent = !this.f;
+    far.round({
+      to: take.map(x => x.id),
+      take,
+      voice: this.mic && mayTalk(this.me) ? this.a : null,
+      rest: this.mic ? null : this.a,
+      camera: this.cam ? this.v : null,
+      screen: this.s,
+      talk: !!R.p.tk,
+    });
+    const sees = { v, sh: sh && sh !== this.c ? sh : null };
+    if (JSON.stringify(sees) !== JSON.stringify(this.sees) && (this.f || !this.tx)) {
+      this.sees = sees;
+      call.tell();
+    }
+    const ready = (!this.mic || far.F?.card?.a || !far.both(lid(hub))) && take.every(x => !x.mic || far.live(x.id));
+    if (!this.f && (round || !this.tx || ready || t - this.goes > 8000)) this.arrive(1);
+  }
+  /* from now on I take part by the far way (1), or by the near one again (0) */
+  arrive(f) {
+    this.f = f;
+    if (this.R.far) this.R.far.silent = !f && !this.R.hub;
+    this.el.muted = !!f;
+    this.say();
+    clearTimeout(this.bye);
+    if (f)
+      this.bye = setTimeout(() => {
+        if (!this.f || !this.tx || this.over) return;
+        for (const i of [0, 1, 2]) this.tx[i].sender.replaceTrack(null).catch(none);
+        this.tx = null;
+        this.on = [];
+        this.R.direct({ t: 'bye' });
+      }, 4000); // the others need a moment to find me there
+    else this.soon();
   }
   hello() {
     this.hi = now();
@@ -561,6 +739,7 @@ class Call {
   }
   /* put my voice and pictures on the lines, or take them off */
   up() {
+    this.route();
     if (this.R.hub) return call.relay?.tick();
     if (!this.tx) return;
     [this.mic ? this.a : null, this.cam && this.q ? this.v : null, this.s].forEach((t, i) => {
@@ -584,13 +763,18 @@ class Call {
     const v = this.view,
       dark = document.hidden,
       save = dark || !!S.set.callSaver;
-    return { n: save ? 0 : v.n, big: save || !good(v.big) ? '' : v.big, sh: v.sh && !dark && (!save || v.big === 'screen') };
+    return {
+      n: save ? 0 : Math.min(v.n, !this.R.hub && !this.f ? 4 : isPhone() ? 6 : 9),
+      big: save || !good(v.big) ? '' : v.big,
+      sh: v.sh && !dark && (!save || v.big === 'screen'),
+    };
   }
   wish() {
     if (this.R.hub) return call.relay?.tick();
+    if (this.goes) this.soon();
     const w = this.wants(),
       k = JSON.stringify(w);
-    if (!this.tx || k === this.wished) return;
+    if (!this.tx || this.f || k === this.wished) return;
     this.wished = k;
     this.R.direct({ t: 'want', n: Math.min(4, w.n), big: w.big, sh: w.sh ? 1 : 0 });
   }
@@ -599,17 +783,34 @@ class Call {
     if (c === this.c) return this.cam ? this.v : null;
     if (this.R.hub) return call.relay?.video(c) || null;
     const i = this.sees.v.indexOf(c);
+    if (this.f) return i < 0 ? null : first(this.R.far?.picture(lid(byId(c))));
     return i < 0 || !this.tx ? null : this.tx[CAM[i]].receiver.track;
   }
   screen() {
-    const c = sharer()?.p.cl.c;
+    const p = sharer(),
+      c = p?.p.cl.c;
     if (!c) return null;
-    const track = c === this.c ? this.s : this.R.hub ? call.relay?.screen(c) : this.tx && this.sees.sh === c ? this.tx[2].receiver.track : null;
-    return { c, track: track || null };
+    const from = goesFar(p) ? p : this.R.people.get(this.R.hubId), // the screen of somebody who is near comes from the hub
+      track =
+        c === this.c
+          ? this.s
+          : this.R.hub
+            ? call.relay?.screen(c)
+            : this.f
+              ? first(this.R.far?.picture(lid(from), 's'))
+              : this.tx && this.sees.sh === c
+                ? this.tx[2].receiver.track
+                : null;
+    return { c, track: track || null, still: this.still(c) };
+  }
+  /* the last still picture of somebody, when no moving one can come */
+  still(c) {
+    const p = byId(c);
+    return (p && !p.me && this.R.far?.still(lid(goesFar(p) || this.R.hub ? p : this.R.people.get(this.R.hubId)))) || null;
   }
   /* tell the room what I send */
   say() {
-    this.R.set({ cl: { c: this.c, ...(this.mic && { a: 1 }), ...(this.cam && { v: 1 }), ...(this.s && { s: this.t }) } });
+    this.R.set({ cl: { c: this.c, ...(this.mic && { a: 1 }), ...(this.cam && { v: 1 }), ...(this.s && { s: this.t }), ...(this.f && { f: 1 }) } });
     call.tell();
   }
   sync() {
@@ -644,7 +845,6 @@ class Call {
     this.sync();
     if (this.over) return;
     if (!this.R.busy && this.gen !== this.R.gen) this.attach();
-    if (!this.R.hub && !this.R.busy && !this.tx && now() - this.hi > 5000) this.hello();
     if (!this.R.hub) {
       this.wish();
       this.up();
@@ -763,6 +963,7 @@ class Call {
     this.silent = false;
     snd.audio();
     for (const e of [this.el, ...[...(call.relay?.ls.values() || [])].map(l => l.el)]) if (e.srcObject) sound(e);
+    this.R.far?.unlock();
     call.tell();
   }
   /* am I speaking? Everyone sees a ring around the person who is */
@@ -823,13 +1024,13 @@ class Call {
   }
   /* megabytes sent and received since I came in */
   get used() {
-    return [...(this.bytes?.values() || [])].reduce((n, b) => n + Math.max(0, b.sum - b.from), 0) / 1e6;
+    return ([...(this.bytes?.values() || [])].reduce((n, b) => n + Math.max(0, b.sum - b.from), 0) + (this.R.far?.used || 0)) / 1e6;
   }
   leave() {
     if (this.over) return;
     this.over = true;
     clearInterval(this.iv);
-    clearTimeout(this.rest);
+    for (const t of [this.rest, this.rt, this.bye]) clearTimeout(t);
     this.off?.forEach(f => f());
     this.ears(null);
     this.a?.stop();
@@ -843,6 +1044,7 @@ class Call {
     this.el.srcObject = null;
     if (!this.R.over) this.R.set({ cl: null, tk: null });
     if (call.now === this) call.now = null;
+    if (!this.R.hub || this.R.over || !rules().on) endFar(this.R); // otherwise the device that holds the room goes on helping the others
     call.relay?.tick();
     call.tell();
   }
@@ -873,9 +1075,10 @@ export function meter(track) {
 /* ---------- in and out ---------- */
 const hold = R => {
   if (R.hub && !call.relay && rules().on) call.relay = new Relay(R);
-  else if (!R.hub && call.relay) {
+  else if ((!R.hub || (R.host && !rules().on)) && call.relay) {
     call.relay.end();
     call.relay = null;
+    if (!call.now) endFar(R);
   }
 };
 /* come in, with the tracks that the join page has opened */
@@ -935,6 +1138,8 @@ const hook = R => {
       if (!R.busy) hold(R);
       call.now?.attach();
     };
+    R.onPeople(() => R.hub && !R.busy && R.host && !!call.relay !== !!rules().on && hold(R)); // somebody else has opened the call, or ended it
+    R.onEnd(() => endFar(R));
   }
   call.tell();
 };

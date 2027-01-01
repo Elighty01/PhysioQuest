@@ -129,7 +129,7 @@ export function roomPanel({ compact, code: asked } = {}) {
       busy = true;
       msg.textContent = 'Connecting…';
       try {
-        await openRoom(old || (create ? newCode() : code.value), { create, role, again: !!old });
+        await openRoom(old || (create ? newCode() : code.value), { create, role, again: !!old, say: t => (msg.textContent = t) });
         snd.good();
       } catch (e) {
         msg.textContent = e.message || 'Could not connect. Try again.';
