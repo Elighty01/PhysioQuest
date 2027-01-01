@@ -103,6 +103,12 @@ The [[ECG]] records this wave of electricity from the skin. The **P wave** is th
 - Rate from the trace: 300 ÷ large squares between R waves
 + When the rhythm fails
 In [[atrial fibrillation]] the atria only quiver, the pulse is completely irregular, and clots can form in the still corners. In [[ventricular fibrillation]] the ventricles quiver, no blood moves, and the person collapses within seconds. Chest compressions keep the brain alive. A defibrillator stops the chaos, so the SA node can take over again.
+& The first shock that saved a life | Cleveland, United States, 1947
+A boy of 14 had been operated on for a sunken chest. The surgeon, Claude Beck, was closing the wound when the heart stopped pumping and only quivered. Beck opened the chest again, took the heart in his hand and squeezed it, over and over, for **45 minutes**. Meanwhile a colleague fetched a machine that had never helped a human being.
+Beck held two metal paddles against the heart and sent a current through it. The first shock failed. After another, the heart began to beat. A few hours later the boy was awake and answered questions.
+! Two lessons in one. The squeezing kept blood moving to the brain until help came, and chest compressions do the same today without a knife. And the shock did not start the heart. It **ended the chaos**, so that the sinoatrial node could lead again.
+: JAMA, 1947 | https://doi.org/10.1001/jama.1947.62890150005007a
+: Case Western Reserve University | https://case.edu/think/fall2018/beat.html
 x “A defibrillator restarts a stopped heart”
 It stops a chaotic heart for a moment, so that the natural pacemaker can restart. If the trace is flat, a shock does not help. Compressions and adrenaline do.
 ^ Why the heart cannot cramp
@@ -221,6 +227,12 @@ x “A slow pulse always means a weak heart”
 Trained hearts are large and strong. They push out 100 mL a beat, so 50 beats a minute is plenty.
 ^ The pressure–volume loop
 Draw pressure against volume through one beat and you get a loop. Its width is the stroke volume, and its area is the work done. More preload widens it to the right. More afterload makes it tall and thin. More contractility shifts its upper left corner further left. The heart lab draws it live.
+# Measure the heart without touching it
+In 1870 Adolf Fick had a simple idea. If you know how much oxygen the body takes up, and how much each litre of blood gives away, you know how many litres went round. At rest a man uses 250 mL of oxygen a minute. His arteries hold 200 mL in a litre, his veins 150.
+1. Each litre of blood gives away 200 − 150 = **50 mL**.
+2. To deliver 250 mL a minute the heart must pump 250 ÷ 50 = **5 litres** a minute.
+3. Now he runs and uses 3,000 mL. His muscles take more out of each litre, and only 50 mL come back. So 3,000 ÷ (200 − 50) = **20 litres** a minute.
+= Oxygen use went up 12 times, the heart’s output only 4 times. The rest came from taking three times as much out of every litre.
 ?num Heart rate 80 a minute, stroke volume 75 mL. What is the cardiac output in litres a minute? | 6 | 0.1 | L/min
 : 80 × 75 = 6,000 mL, or 6 litres.
 ? Which change lowers stroke volume?

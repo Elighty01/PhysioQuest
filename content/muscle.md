@@ -156,6 +156,12 @@ When the nerve goes quiet, an enzyme clears the acetylcholine, and pumps drag ca
 - Twitch of a calf muscle: about 100 ms
 + Myasthenia gravis: fading signals
 Antibodies attack the acetylcholine receptors. The first few impulses work, then the muscle fades. Eyelids droop by evening. Medicines that slow the enzyme leave acetylcholine in the gap longer, and strength comes back within minutes.
+& Awake, and unable to blink | United States, 10 January 1946
+Curare, an arrow poison from South America, had just come into the operating theatre to relax muscles. Some doctors believed that it also put patients to sleep. If they were wrong, people were lying awake under the knife and could not say so. Scott Smith, an anaesthetist, decided to find out. At 2.11 in the afternoon his colleagues began to inject it into him.
+After nine minutes he could not speak. Soon he could not open his eyes, swallow or breathe, and the others breathed for him. But he heard their questions, answered them as long as anything would move, and **felt pain as before**. It was like drowning, he wrote later.
+! Curare blocks the acetylcholine receptors on muscle. The nerve still fires and the brain still works. Only the last step fails. Since then it has been clear that someone who gets a muscle relaxant for an operation needs a second medicine to sleep.
+: Anesthesiology, 1947 | https://pubmed.ncbi.nlm.nih.gov/20281549/
+: The Curious Clinicians, 2022 | https://curiousclinicians.com/2022/03/30/episode-46-the-man-who-purposefully-paralyzed-himself/
 x “Calcium for skeletal muscle comes from outside the cell”
 In skeletal muscle nearly all of it comes from the store inside. Heart muscle is different: a small entry from outside is needed to open the store. That is why calcium channel blockers weaken the heart but not your arms.
 ^ Two poisons, opposite ends
@@ -203,6 +209,12 @@ x “Lactic acid causes the soreness two days later”
 Lactate is cleared within an hour or so, and much of it is used as fuel. The late soreness comes from tiny tears and inflammation, mostly after lengthening work such as walking downhill.
 ^ Why muscles tire
 No single cause explains fatigue. Phosphate builds up and weakens the cross-bridges. The calcium store releases less. Glycogen runs low. And the brain itself turns down the drive, long before the muscle is truly empty.
+# How can a small muscle hold a heavy bag?
+Muscle pulls with about 30 newtons for every square centimetre of its cross-section. Your biceps has about 10 cm². It is fixed to the forearm 4 cm from the elbow, and your hand is 32 cm away. What weight can it hold with the elbow at a right angle?
+1. The pull of the muscle: 30 × 10 = **300 N**. On a hook it could hold 30 kg.
+2. The arm is a lever. The hand is 32 ÷ 4 = 8 times further from the joint than the tendon.
+3. So at the hand 300 ÷ 8 = about **38 N** is left. That is just under 4 kg.
+= The biceps alone holds almost four bags of sugar, and two other muscles help it. It sounds like a bad bargain, but the same lever makes the hand move 8 times further and faster than the muscle shortens. Arms are built for speed.
 @ vessel:home | focus media | labels media | live radius=0.7 flow
 ## Smooth muscle: strong and patient
 Smooth muscle uses calcium too, but through a different switch: **calmodulin** instead of troponin. It contracts ten to a hundred times more slowly, and can lock its bridges and hold on with very little ATP. That is how your arteries stay narrowed all day.

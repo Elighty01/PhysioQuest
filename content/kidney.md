@@ -42,6 +42,12 @@ x “Creatinine in the blood shows early kidney damage”
 You can lose about half your filtration before it leaves the normal range. The first half is lost in silence. That is why doctors calculate an estimated GFR and test for albumin.
 ^ Clearance, the kidney’s speedometer
 Clearance is the volume of plasma completely cleaned of a substance each minute: urine concentration × urine flow ÷ plasma concentration. For a substance that is filtered but neither taken back nor added, such as inulin, clearance equals GFR. Creatinine comes close.
+# A filter measured with a bucket
+A man collects his urine for a day: 1.8 litres. It holds 8 mmol of creatinine in each litre. In his plasma there is 0.08 mmol in a litre. How much do his kidneys filter in a minute? Clearance = urine concentration × flow ÷ plasma concentration.
+1. Flow: 1,800 mL ÷ 1,440 minutes = **1.25 mL a minute**.
+2. Creatinine in the urine each minute, in the same units: 8 × 1.25 = **10**.
+3. Clearance: 10 ÷ 0.08 = **125 mL a minute**.
+= A healthy filter. If it fell to half, the urine would hold the same creatinine each day, because the muscles make as much as before. But the level in the blood would have to double to push it through. That is why blood tests notice kidney damage late.
 ?num Urine flow is 1 mL/min. Inulin is 120 mg/mL in urine and 1 mg/mL in plasma. What is the GFR, in mL/min? | 120 | 1 | mL/min
 : 120 × 1 ÷ 1 = 120.
 ?tap glomerulus | Tap the knot of capillaries where filtering happens. | nephron:home
@@ -143,6 +149,11 @@ Urine makes a last trip down through this salty depth, in the collecting duct. I
 - Least urine needed to clear waste: about 0.5 L a day
 + Litres and litres of clear urine
 In [[diabetes insipidus]] ADH is missing, or the kidney ignores it. People pass 5 to 15 litres a day and are always thirsty. The urine is dilute and contains no sugar. Alcohol does a small version of this to everyone: it holds back ADH, so you pass more water than usual, and that is part of the headache next morning.
+& Sugar for the shipwrecked | Boston, United States, 1940s
+In the war, sailors drifted on life rafts for weeks with hardly any water. What food should be packed for them? James Gamble at Harvard tested it on volunteers who lived on raft rations. He found something that sounds like a trick. **100 grams of sugar saved 140 grams of water**, although there is no water in sugar.
+! The kidney can concentrate urine only so far, so every bit of waste takes some water with it. A starving body burns fat and its own protein, and that leaves ketones and urea to be washed out. Sugar stops this. Less waste, less urine. Salty food or plenty of meat would do the opposite.
+: Harvey Lecture, reprinted in Nutr Rev, 1989 | https://doi.org/10.1111/j.1753-4887.1989.tb02838.x
+: TIME | https://content.time.com/time/magazine/article/0,9171,774910,00.html
 x “ADH pumps water”
 It only opens doors. The salty medulla does the pulling. If loop diuretics destroy the salt gradient, even plenty of ADH cannot concentrate the urine.
 ^ How the medulla keeps its salt

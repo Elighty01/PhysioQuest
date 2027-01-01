@@ -43,6 +43,12 @@ x “Blood in the veins is blue”
 It is always red: bright when full of oxygen, dark red when not. Veins look blue because of how light scatters in skin. The blue in this app’s models is only a map colour.
 ^ Anaemia has three roads
 Either too few red cells are made (little iron, B12 or folate, kidney failure), or too many are destroyed (sickle cell, malaria), or blood is lost. The size of the cells is a clue: small in iron lack, large in B12 or folate lack.
+# How much oxygen do you lose with half your haemoglobin?
+Each gram of haemoglobin carries 1.34 mL of oxygen, and in the arteries 98% of the seats are full. A healthy woman has 140 g in a litre of blood. After months of heavy periods another has 70. Her heart pumps 5 litres a minute and her body uses 250 mL of oxygen a minute. Is she in danger at rest?
+1. Healthy: 140 × 1.34 × 0.98 = about **184 mL** of oxygen in each litre.
+2. Anaemic: 70 × 1.34 × 0.98 = about **92 mL** in each litre.
+3. At 5 litres a minute she delivers 92 × 5 = **460 mL** a minute, and uses 250 of it. More than half, where a healthy person uses about a quarter.
+= At rest it is enough, but there is no reserve. On the stairs she needs twice the oxygen, so her heart has to race. Breathlessness, a fast pulse and tiredness are the signs. A finger clip still shows 98%, because the few seats she has are full.
 ? A long-distance runner with heavy periods has small, pale red cells. What is she most likely short of?
 = Iron
 - Vitamin B12
@@ -192,6 +198,12 @@ The [[adaptive]] system needs days but aims exactly. **B cells** release antibod
 - After a second meeting: 1–3 days
 + What HIV takes away
 HIV attacks helper T cells, the coordinators. Without them neither B cells nor killer T cells work well, and harmless germs become deadly. Treatment stops the virus from copying itself. The cells recover, and a person with an undetectable level does not pass it on through sex.
+& Sixty-five years later | The Faroe Islands, 1846
+A carpenter came home from Copenhagen and brought measles with him. The islands had not seen the disease since 1781. Within months about **6,000 of the 7,800 people** there were ill. The Danish government sent Peter Panum, who was 26 and had just finished his studies.
+He went from village to village and asked everybody. Then he noticed something. Many very old people had had measles as children, in 1781. **Not one of them caught it again.** Old people who had escaped it then fell ill like everybody else.
+! Their immune system had remembered for sixty-five years, without ever meeting the germ in between. A vaccine against measles leaves the same kind of memory behind, without the disease.
+: Panum’s report in English | https://jhanley.biostat.mcgill.ca/vaccinations/PanumMeasles.pdf
+: Presse Med, 2022 | https://doi.org/10.1016/j.lpm.2022.104149
 x “Antibodies kill bacteria”
 Mostly they tag and block. They stop toxins, glue germs together, and mark them for others to eat or burst. The killing is done by phagocytes and by a set of plasma proteins called complement.
 ^ When the guards attack the wrong people

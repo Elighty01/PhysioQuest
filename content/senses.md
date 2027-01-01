@@ -46,6 +46,12 @@ x “Light makes the rods and cones fire”
 It is the other way round. In the dark they release transmitter all the time. Light shuts channels, the cell becomes more negative, and it goes quiet. The next cells read the silence.
 ^ Colour from three voices
 There are cones for long, medium and short wavelengths. The brain compares the three. Yellow is simply the long and medium cones shouting equally. In red–green colour blindness, one of the first two is missing or shifted. The genes are on the X chromosome, so it affects about 1 man in 12 and 1 woman in 200.
+# Which reading glasses?
+A woman of 52 has to hold her phone one metre away to see it sharply. She would like to read at 25 cm. How strong must her glasses be? The power of a lens in dioptres is 1 ÷ distance in metres.
+1. To see something at 1 m her eye adds 1 ÷ 1 = **1 dioptre**. More it cannot do.
+2. To read at 25 cm she needs 1 ÷ 0.25 = **4 dioptres**.
+3. The glasses supply what is missing: 4 − 1 = **3 dioptres**.
+= She needs +3. Her eye is healthy, but the lens has become stiff. A child can add more than 10 dioptres and reads at the tip of the nose.
 ?tap lens | Tap the part that changes shape to focus.
 : With age the lens stiffens, and near focus is lost.
 ? A tumour presses on the middle of the optic chiasm. What is lost?
@@ -148,6 +154,11 @@ Beside the cochlea, three fluid-filled hoops, the [[semicircular canals]], sense
 - Skin feels painful heat from: about 43 °C
 + Pain in the wrong place
 A heart attack can hurt in the left arm. Nerves from the heart and the arm enter the same part of the cord, and the brain blames the skin, because it hears from there far more often. This is [[referred pain]]. An inflamed diaphragm hurts at the tip of the shoulder.
+& The boy who felt no pain | Northern Pakistan, 2006
+He was ten years old and well known to the local doctors. In street shows he put knives through his arms and walked on burning coals. Nothing hurt. He did not live to be fourteen: he had jumped off the roof of a house.
+Geneticists then found six children like him in three families. They felt touch, warmth, cold and tickling, and knew where their limbs were. Only pain was missing. Several had broken bones that nobody noticed until they limped.
+! The fault lies in a single **sodium channel**, called Nav1.7, which pain fibres need in order to fire. Without it the warning is never sent. Pain is unpleasant, but it is what makes you let go of the hot pot and rest a broken leg. Researchers now look for a painkiller that blocks just this channel.
+: Nature, 2006 | https://doi.org/10.1038/nature05413
 x “Chilli burns your tongue”
 Nothing is burned. Capsaicin fits the receptor for painful heat, TRPV1. The nerve truthfully reports “hot”. Mint does the same with the cold receptor.
 ^ Proprioception, the hidden sense

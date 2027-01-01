@@ -92,6 +92,11 @@ Someone cleans the empty room, makes the bed and hangs curtains. Then flowers an
 - Blood lost: about 30–40 mL
 + How the pill works
 Steady doses of oestrogen and progestogen fool the pituitary. No FSH rise, no follicle. No LH surge, no egg. The mucus of the cervix also thickens. It must be taken every day, and it does not protect against infections. Condoms do.
+& Six days | United States, 1995
+On how many days of a cycle can a pregnancy begin? For a long time nobody was sure. So 221 healthy women who wanted a baby collected urine every single day, and noted when they had sex. Hormones in the urine showed when they had ovulated. The researchers could follow **625 cycles**, in which 192 pregnancies began.
+Every one of them went back to one of **six days**: the five days before ovulation, and the day itself. Five days before, the chance was about 1 in 10. On the day of ovulation it was 1 in 3. After it, nothing.
+! Sperm can wait in the tube for days, but an egg lives for less than one. So the fertile days lie **before** ovulation and not after it. And because the first half of a cycle can be longer or shorter, a calendar alone is a poor guide, both for having a baby and for not having one.
+: N Engl J Med, 1995 | https://doi.org/10.1056/NEJM199512073332301
 x “Ovulation is always on day 14”
 Only in a cycle of 28 days. The second half is the constant one, so ovulation comes about 14 days **before the next period**. In a 34-day cycle that is about day 20.
 ^ When it stops
@@ -155,6 +160,12 @@ x “Mother and baby share the same blood”
 They never should. A thin layer separates them. That is why they can have different blood groups, and why a leak at birth can cause trouble with Rhesus.
 ^ When it lands in the wrong place
 If the embryo settles in the tube, it grows until the tube bursts: an [[ectopic pregnancy]]. A missed period, pain low on one side, and faintness is an emergency, even if the bleeding you can see is slight.
+# When is the baby due?
+A woman’s last period began on 1 September. Her cycles always take 28 days. When did the pregnancy begin, and when is the baby due? Doctors count 280 days from the first day of the last period.
+1. She ovulated about 14 days later, around **15 September**. That is when egg and sperm met.
+2. A quick way to add 280 days: go back 3 months and add 7 days. 1 September minus 3 months is 1 June, and 7 days more is **8 June**.
+3. So “40 weeks pregnant” means about 38 weeks since the egg was fertilised.
+= The due date is 8 June, give or take two weeks. Only about 1 baby in 20 is born on the very day. If her cycles took 35 days, she would have ovulated a week later, and the date would move to 15 June.
 ?order The first week
 1. Sperm meets egg in the uterine tube
 2. The first division, after about a day

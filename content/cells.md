@@ -97,10 +97,21 @@ Guests drift towards the hall where more people are gathered. The doors let gues
 **5% glucose** is isotonic in the bag, but cells quickly take up the sugar. What remains behaves like pure water and spreads through every room in the house.
 + Diarrhoea, and the spoon of sugar that saves lives
 Cholera can drain litres of salt and water in hours. The gut can still absorb sodium when it travels with glucose, because one carrier takes both. Water follows. That is all oral rehydration solution is: clean water, salt and sugar in the right amounts. It has saved tens of millions of lives.
+& Too much of a good thing | Boston, United States, 2002
+Runners are told to drink, and then to drink more. At the Boston Marathon of 2002, doctors took blood from 488 people at the finish line. **Thirteen in every hundred** had too little sodium in their blood. Three had so little that it could have killed them.
+The strongest sign was weight. Those at risk had **gained** weight on the way, because they drank more than they lost. Many had been running for more than four hours and had taken a cup at every mile.
+! Water without salt dilutes the fluid outside the cells, so water moves into them. Most cells have room to swell. The brain sits in a box of bone and has none. Headache and confusion come first, then fits. Drink when you are thirsty, not by the clock.
+: N Engl J Med, 2005 | https://doi.org/10.1056/NEJMoa043901
 x “Isotonic and isosmotic mean the same”
 Isosmotic counts all particles. Isotonic asks only what the cell does. Urea crosses membranes, so a urea solution can be isosmotic and still make cells swell. Tonicity counts only the particles that cannot cross.
 ^ How do you measure a room you cannot see?
 Add a known amount of a marker that stays in one compartment, wait for it to mix, and measure its concentration. Volume = amount ÷ concentration. Heavy water spreads through total body water, inulin stays outside cells, and labelled albumin stays in plasma. The rest you get by subtraction.
+# A bag of salt water, or a bag of sugar water?
+A man of 70 kg has lost blood and his pressure is low. You have two bags of one litre: 0.9% salt, and 5% glucose. How much of each will still be in his blood vessels an hour later? Use the three rooms: 28 L inside cells, 11 L between them, 3 L in the plasma.
+1. **Salt stays outside the cells.** So the litre is shared between plasma and interstitial fluid, 3 parts to 11.
+2. The plasma gets 3 ÷ 14 of it: 1,000 × 3 ÷ 14 = about **210 mL**.
+3. **Glucose is taken up, and plain water is left.** It spreads through all 42 litres. The plasma gets 3 ÷ 42: 1,000 × 3 ÷ 42 = about **70 mL**.
+= Salt water fills the vessels three times better. That is why a bleeding patient gets salt solution or blood, and never a glucose drip, to raise the pressure.
 ?num You inject 100 mg of a dye that stays in the plasma. After mixing, plasma holds 0.04 mg/mL. What is the plasma volume, in litres? | 2.5 | 0.05 | L
 : 100 mg ÷ 0.04 mg/mL = 2500 mL, or 2.5 litres.
 ? Someone sweats for hours and drinks nothing. What happens inside the cells?
