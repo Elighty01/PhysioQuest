@@ -172,7 +172,7 @@ export class Detours {
     if (!l) return c.close(); // too long ago: they come in again, and get everything afresh
     for (const [i, body] of l) this.R(c.to, k === 'g' ? { g: i, ...body } : { q: c.q, n: i, ...body });
   }
-  /* what is waiting to be sent. The server takes some 60 messages a second from one device */
+  /* what is waiting to be sent. The server takes some 60 messages a second from one device, and a long one to many people counts as several */
   R(to, d) {
     (this.W ||= []).push([to, d]);
     this.w ||= this.pour();
@@ -187,8 +187,8 @@ export class Detours {
         await pause(120);
         continue;
       }
-      this.left--;
       const [to, d] = this.W.shift();
+      this.left -= Math.max(1, ((Array.isArray(to) ? to.length : 1) * JSON.stringify(d).length) / 14000);
       this.line.tell(to, d); // without a line it is lost, and asked for again
     }
     this.w = null;

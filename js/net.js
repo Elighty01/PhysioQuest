@@ -293,7 +293,7 @@ class PeerRoom extends Room {
   static async open(code, first, create, say) {
     const R = new PeerRoom(code, 'peer');
     Object.assign(R.p, first);
-    R.say = say || (() => {});
+    R.say = t => t !== R.told && say?.((R.told = t));
     R.meet();
     try {
       await R.begin(create);

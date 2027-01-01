@@ -865,6 +865,7 @@ class Call {
           this.a = await grab('audio');
           if (this.over) return this.a.stop();
           this.watchMic();
+          setTimeout(() => this.over || this.unlock(), 300); // an iPhone stops all players when a microphone starts
         }
         this.mic = true;
       } else {
@@ -1017,8 +1018,9 @@ class Call {
       this.bytes.set(pc, { from: b.from, sum, lost, got });
     }
     this.bad = pcs.length && bad > pcs.length / 3 ? (this.bad || 0) + 1 : 0;
-    if (this.bad >= 2 !== !!this.weak) {
-      this.weak = this.bad >= 2;
+    const weak = this.bad >= 2 || !!this.R.far?.weak;
+    if (weak !== !!this.weak) {
+      this.weak = weak;
       call.tell();
     }
   }
