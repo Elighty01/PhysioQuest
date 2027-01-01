@@ -34,7 +34,7 @@ small { color: var(--bone2); font-size: 15px; overflow-wrap: anywhere; }
 <body>
 <main>
   <h1>Check this phone</h1>
-  <p id="lead">Six quick tests of what PhysioQuest needs. If a line turns white with a red dot, send a screenshot of this page to your tutor.</p>
+  <p id="lead">Seven quick tests of what PhysioQuest needs. If a line turns white with a red dot, send a screenshot of this page to your tutor.</p>
   <ol id="list" aria-live="polite"></ol>
   <div><a class="btn red" href="./">Open PhysioQuest</a></div>
   <small id="ua"></small>
@@ -48,7 +48,7 @@ const $ = id => document.getElementById(id),
   soft = t => ({ soft: t });
 let bad = 0,
   half = 0,
-  left = 6;
+  left = 7;
 $('ua').textContent = navigator.userAgent;
 /* one line of the list. test returns what to say; soft(…) is a yellow line: no fault of the phone */
 function row(title, first, test) {
@@ -117,12 +117,13 @@ const live = row('Live rooms', 'Calling the connection service', async say => {
   }
   say('A room is open. Joining it from this same phone');
   try {
-    b = await B.openRoom(a.code);
+    b = await B.openRoom(a.code, { say });
   } catch {
     a.leave();
-    return soft('Rooms can be opened here, but this network does not let a phone connect straight to another one. In a class on this network, somebody may need a relay: tap your picture in the app, then look for Calls.');
+    return soft('A room opened, but nobody could join it: this network does not let a phone connect straight to another one, and the class server that helps then did not answer. Try again in a minute, or use Wi-Fi.');
   }
   const up = performance.now() - t,
+    round = !b.pcOf(), // there is no direct connection: they met on the class server
     got = [];
   let wake;
   a.on('ping', d => a.send('pong', d));
@@ -137,10 +138,17 @@ const live = row('Live rooms', 'Calling the connection service', async say => {
   b.leave();
   a.leave();
   if (got.length < 3) return soft('A room opened, but messages did not come back. Try another network, such as Wi-Fi.');
-  return `Work. A room was open and joined after ${sec(up)}. What the tutor does arrives about ${sec(got.sort((x, y) => x - y)[got.length >> 1])} later.`;
+  return `Work. A room was open and joined after ${sec(up)}. What the tutor does arrives about ${sec(got.sort((x, y) => x - y)[got.length >> 1])} later${round ? ', by way of the class server, because this network does not let phones connect directly' : ''}.`;
+});
+/* the class server helps calls where phones cannot reach each other */
+let tell = () => {};
+const line = live.then(async () => {
+  const { classServer, onClaude } = await import('./js/net.js'),
+    { reach } = await import('./js/far/check.js');
+  return onClaude ? null : reach(classServer(), t => tell(t)).catch(() => null);
 });
 row('Voice and video', 'Waiting for the test above', async say => {
-  await live;
+  const L = await line;
   if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) throw no('This browser cannot make calls. Open the link in Chrome or Safari, not inside another app. You can still follow a class and write in the chat.');
   say('Looking for the way out of this network');
   const { servers } = await import('./js/net.js'),
@@ -155,8 +163,24 @@ row('Voice and video', 'Waiting for the test above', async say => {
   const out = seen.filter(c => c.type === 'srflx' && /\d+\.\d+\.\d+/.test(c.address || c.candidate)),
     doors = new Set(out.map(c => c.port)).size;
   if (seen.some(c => c.type === 'relay')) return 'Work. Your relay is ready for networks that refuse direct calls.';
-  if (!out.length) return soft('This network refuses direct calls. Try Wi-Fi, or ask your tutor to add a relay: picture at the top right, then Calls.');
-  return doors > 1 ? soft('Work with most people. This network is strict, so a call to somebody on another strict network can fail. A relay solves that.') : 'Work. This network allows direct calls.';
+  if (L?.can >= 2)
+    return !out.length
+      ? 'Work. This network refuses direct calls, so voices and pictures go through the class server or the video server.'
+      : doors > 1
+        ? 'Work. This network allows direct calls with some people only. The others are reached through the class server or the video server.'
+        : 'Work. This network allows direct calls. Where one is not possible, the class server or the video server helps.';
+  if (!out.length) return soft('This network refuses direct calls, and the class server that could help does not answer. Try again in a minute, or use Wi-Fi.');
+  return doors > 1 ? soft('Work with most people. This network is strict, so a call to somebody on another strict network can fail.') : 'Work. This network allows direct calls.';
+});
+row('Calls with a big class', 'Waiting for the class server', async say => {
+  tell = say;
+  const L = await line;
+  tell = () => {};
+  const { bigClass } = await import('./js/far/check.js'),
+    r = window.RTCPeerConnection ? await bigClass(L, say) : null;
+  L?.close();
+  if (!r) throw no('This browser cannot make calls.');
+  return r.ok ? r.text : soft(r.text);
 });
 row('Reading aloud', 'Looking for a voice', async () => {
   const s = window.speechSynthesis;

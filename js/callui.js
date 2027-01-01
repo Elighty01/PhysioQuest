@@ -424,7 +424,7 @@ function linkSheet() {
       'div.stack',
       h(
         'p',
-        'Large class, or a network that blocks calls? Open a meeting in Zoom or Google Meet and paste its link here. Everyone in the room gets a button to join it.',
+        'Would you rather meet in Zoom or Google Meet? Open a meeting there and paste its link here. Everyone in the room gets a button to join it.',
       ),
       i,
       msg,

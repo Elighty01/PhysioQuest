@@ -1,7 +1,7 @@
 // The live classroom. Everything shared travels as small pieces of state, so late arrivals see the lesson as it is now.
 import { h, put, icon, btn, chip, face, toast, sheet, ask, S as T, shuffle, pickOne } from '../ui.js';
 import { S, save } from '../store.js';
-import { net, openRoom, newCode, cleanCode, onClaude, caps, uid, myName } from '../net.js';
+import { net, openRoom, newCode, cleanCode, onClaude, caps, uid, myName, wakeServer } from '../net.js';
 import { stage, noThree } from '../stage.js';
 import { partName, partInfo } from '../models.js';
 import { LAYERS, PACKS, atlas } from '../explorer.js';
@@ -31,6 +31,7 @@ const invite = async R => {
   );
 };
 export function roomPanel({ compact, code: asked } = {}) {
+  if (!net.room) wakeServer(); // it may be asleep, and somebody is about to open a room or to join one
   const box = h('div.box', { style: { background: 'var(--drape2)', color: 'var(--bone)' } });
   let role = S.role || 'student',
     busy = false,

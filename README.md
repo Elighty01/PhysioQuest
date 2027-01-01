@@ -2,7 +2,7 @@
 
 Human physiology in living 3D: 14 modules, 56 lessons with true stories and worked examples, 14 labs, 9 games, a
 leaderboard, and live classes with voice, video, a shared board and slides.
-It is a static website. There is nothing to build and no server to run.
+It is a static website. There is nothing to build, and no server that you have to run.
 
 ## Run it on your computer
 
@@ -36,7 +36,7 @@ GitHub runs the same check after every push (**Actions → Check the course**) a
 
 If something does not work for somebody, ask them to open
 [check.html](https://elighty01.github.io/PhysioQuest/check.html) on their phone and to send you a screenshot. It tests 3D
-drawing, downloads, use without internet, live rooms, calls and reading aloud.
+drawing, downloads, use without internet, live rooms, calls, the video server and reading aloud.
 
 ## Ways to learn
 
@@ -66,10 +66,16 @@ large class, run your own: `npx peer --port 9000`, then set this before `js/main
 
     <script>window.PQ_PEER = { host: 'peer.example.org', port: 443, secure: true, path: '/' };</script>
 
-Some networks, above all mobile data, let no two phones connect directly. Then a relay (TURN server) is needed. Only the
-person who opens the room needs one: they tap their picture at the top right, look for **Calls**, and enter its address,
-user name and password. It stays on their device. Several companies give one for free after signing up. To give the same relay to
-everybody, set `config: { iceServers: [...] }` in the object above; on a public page anyone can read it there.
+**The class server.** Some networks, above all mobile data, let no two phones connect directly. Such a phone comes in by the
+class server instead (`js/detour.js`), and hardly notices the difference. That takes about five seconds longer. The same server
+opens the room when PeerJS itself does not answer. It is the one of [Bodybase](https://github.com/Elighty01/Bodybase). It
+sleeps when nobody needs it and then takes up to a minute to wake; for everybody else the room opens without waiting for it.
+To use another one, set this before `js/main.js` in `index.html`, or `''` for none:
+
+    <script>window.PQ_ROOMS = 'my-rooms.onrender.com';</script>
+
+Somebody who opens rooms can also enter a relay of their own (TURN server): picture at the top right, then **Calls**. It stays
+on their device.
 
 **Read a lesson together.** The host opens a lesson for everyone, from the class page or from the lesson itself. All devices
 follow the host's place on the page and the turns of the model. Whoever scrolls away gets a button that leads back. The
@@ -88,19 +94,26 @@ On a website the class page has a call: voice, camera and screen for everyone in
 speak", mute, showing somebody large to everyone, and removing somebody. The call stays open on every page and in the
 games.
 
-- **How it travels.** Everything goes over the direct connection that each person already has to the device that opened
-  the room (`js/call.js`). That device mixes the voices and passes the pictures on, so a student sends one stream and not
-  one to every classmate. The more people there are, the smaller the pictures get. It works best when the tutor is on
-  Wi-Fi and, for more than about ten people with cameras, on a computer.
+- **How it travels.** In a small call, up to four people, everything goes over the direct connection that each person already
+  has to the device that opened the room (`js/call.js`). That device mixes the voices and passes the pictures on. In a
+  bigger call everybody sends one copy to a **video server**, and the others take it from there, so thirty people and more
+  see and hear each other live, and the tutor needs no stronger connection than a student (`js/far/`). People who can
+  only use one of the two ways still hear those who use the other.
+- **The video server** is a free account at Cloudflare. It has to be added to the class server once, for all three apps: see
+  [A video server for big classes](https://github.com/Elighty01/Bodybase#a-video-server-for-big-classes). Without it the
+  tutor's device goes on passing everything on. The more people there are, the smaller the pictures get then, and for more
+  than about ten people the tutor should be on Wi-Fi and a computer.
+- **On networks that refuse direct connections** the video server brings voice and live pictures. Without one the class
+  server passes on the voice and small still pictures.
 - **If the tutor drops out**, the next person's device takes over within a few seconds, and hands the room back when the
   tutor returns.
-- **Data.** A voice needs about 15 MB an hour. The tutor's device sends to each student, so it needs that much per student.
-  "Voice only" leaves the cameras out.
+- **Data.** A voice needs about 15 MB an hour, a camera in a small tile about 55 MB more, and one that fills the stage about
+  180 MB. In a call without a video server the tutor's device needs that much for each student. "Voice only" leaves the
+  cameras out.
 - **Sharing a screen** works on computers. Phones cannot do it in a browser; that is what the board is for.
 - **The board** (`js/board.js`): whoever holds the model can point at it, draw over it, write on white pages, and show
   pictures or the pages of a PDF. Lines travel as numbers, so they are sharp and need next to no data.
-- **Zoom or Google Meet.** The host can paste a meeting link instead, for a very large class or a network that blocks
-  calls. Everyone in the room gets a button for it.
+- **Zoom or Google Meet.** The host can also paste a meeting link. Everyone in the room gets a button for it.
 - **Nothing is recorded.**
 
 Pages inside Claude cannot hold calls. There the class page has the board without slides, and a link to the website.
@@ -163,6 +176,8 @@ The words that explain themselves are in `content/words.md`, one on each line: `
 | `js/physio.js` | The body simulation, ECG, nerve and gas equations |
 | `js/net.js`, `js/league.js` | Live rooms, and the leaderboard |
 | `js/call.js`, `js/callui.js` | The call: what travels, and what you see of it |
+| `js/far/` | Calls by the video server and the class server. The same files are in Metabolis, and most of them in Bodybase. After a change, copy them to the other two |
+| `js/detour.js` | How a phone comes into a room by the class server |
 | `js/board.js`, `js/slides.js` | The shared board, and slides from a PDF |
 | `models/` | 3D models: a compressed `.glb` inside `.json`, so that every web host serves it. The body comes in four files: the organs first, then bones, muscles and fine vessels |
 | `art/` | Pictures for the 2D games: molecules, white cells, germs, the kidney tubule |

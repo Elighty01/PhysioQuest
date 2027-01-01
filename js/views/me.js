@@ -292,7 +292,7 @@ function me() {
             h(
               'p.muted',
               { style: { 'max-width': '62ch' } },
-              'In a call, voices, cameras and screens go straight to the device of the person who opened the room, which passes them on to the others. They are encrypted on the way. PhysioQuest does not record or store them. As in any call, somebody could still film their own screen.',
+              'In a small call, voices, cameras and screens go straight to the device of the person who opened the room, which passes them on to the others. In a big one, and on networks that block direct connections, a video server (Cloudflare) or the class server passes them on. They are encrypted on the way. PhysioQuest does not record or store them. As in any call, somebody could still film their own screen.',
             ),
           h(
             'div.row',
@@ -701,7 +701,7 @@ function about() {
         h('h2', 'Software and type'),
         h(
           'p',
-          'Three.js, meshoptimizer, PeerJS and fflate (MIT licence), and pdf.js by Mozilla (Apache licence 2.0). Typefaces: Gabarito, and Atkinson Hyperlegible Next and Mono, designed by the Braille Institute for readers with low vision (SIL Open Font License).',
+          'Three.js, meshoptimizer, PeerJS and fflate (MIT licence), pdf.js by Mozilla (Apache licence 2.0), and the voice codec Opus by Xiph.Org and others (BSD licence). Typefaces: Gabarito, and Atkinson Hyperlegible Next and Mono, designed by the Braille Institute for readers with low vision (SIL Open Font License).',
         ),
       ),
       h('a.btn', { href: '#body' }, 'Back to the body'),
@@ -759,7 +759,7 @@ function relaySheet(done) {
         'div.stack',
         h(
           'p',
-          'Some mobile networks do not let two phones connect straight to each other. A relay (its technical name is TURN server) passes everything on. Only the person who opens the room needs one. Some companies give one for free: make an account there and copy its details here. They stay on this device.',
+          'Some mobile networks do not let two phones connect straight to each other. Then the class server helps by itself: the room works, and voices and still pictures come through. With a relay of your own (its technical name is TURN server) the direct way works there too. Only the person who opens the room needs one. Some companies give one for free: make an account there and copy its details here. They stay on this device.',
         ),
         uBox,
         nBox,
