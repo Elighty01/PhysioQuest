@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Check this phone · PhysioQuest</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04413f">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+<style>
+body { padding: 28px 18px 48px; }
+main { max-width: 560px; margin: 0 auto; display: grid; gap: 18px; }
+ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+li { background: var(--drape2); border-radius: 18px; padding: 15px 18px 16px 50px; position: relative; }
+li::before { content: ''; position: absolute; left: 19px; top: 20px; width: 15px; height: 15px; border-radius: 50%; background: var(--fat); }
+li.good::before { background: #8ff0bd; }
+li.bad { background: var(--bone); color: var(--drape3); }
+li.bad::before { background: var(--red); }
+li b { font: 700 20px/1.25 var(--disp); display: block; }
+li p { color: var(--bone2); }
+li.bad p { color: #37524f; }
+small { color: var(--bone2); font-size: 15px; overflow-wrap: anywhere; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.min.js",
+  "three/addons/": "./vendor/three/addons/",
+  "meshoptimizer": "./vendor/meshopt_decoder.module.js",
+  "fflate": "./vendor/fflate.module.js"
+} }
+</script>
+</head>
+<body>
+<main>
+  <h1>Check this phone</h1>
+  <p id="lead">Six quick tests of what PhysioQuest needs. If a line turns white with a red dot, send a screenshot of this page to your tutor.</p>
+  <ol id="list" aria-live="polite"></ol>
+  <div><a class="btn red" href="./">Open PhysioQuest</a></div>
+  <small id="ua"></small>
+</main>
+<script type="module">
+// Each test runs the app's own code, so a green line here means that this part works in the app as well.
+const $ = id => document.getElementById(id),
+  sec = ms => `${(ms / 1000).toFixed(ms < 950 ? 2 : 1)} seconds`,
+  pause = ms => new Promise(r => setTimeout(r, ms)),
+  no = told => Object.assign(new Error(told), { told }),
+  soft = t => ({ soft: t });
+let bad = 0,
+  half = 0,
+  left = 6;
+$('ua').textContent = navigator.userAgent;
+/* one line of the list. test returns what to say; soft(…) is a yellow line: no fault of the phone */
+function row(title, first, test) {
+  const li = document.createElement('li'),
+    b = document.createElement('b'),
+    p = document.createElement('p');
+  b.textContent = title;
+  p.textContent = first;
+  li.append(b, p);
+  $('list').append(li);
+  const end = (cls, t) => {
+    li.className = cls;
+    p.textContent = t;
+    if (cls === 'bad') bad++;
+    if (!cls) half++;
+    if (!--left)
+      $('lead').textContent = bad
+        ? 'Something needs attention. Send a screenshot of this page to your tutor.'
+        : half
+          ? 'PhysioQuest works on this phone. A yellow line is about the network or the browser, and everything else still works.'
+          : 'Everything PhysioQuest needs works on this phone.';
+  };
+  return test(t => (p.textContent = t)).then(
+    t => end(t.soft ? '' : 'good', t.soft || t),
+    e => end('bad', e?.told || `Something went wrong: ${e?.message || e}`),
+  );
+}
+row('3D drawing', 'Looking', async () => {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) throw no('This browser cannot draw in 3D. Update it, try Chrome or Safari, or switch on hardware acceleration in its settings. Until then the app shows pictures instead.');
+  const x = gl.getExtension('WEBGL_debug_renderer_info');
+  $('ua').textContent += ` · ${String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).slice(0, 80)}`;
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return 'Works.';
+});
+row('Lessons and 3D models', 'Downloading a sample', async () => {
+  const t = performance.now(),
+    [{ loadModule }, { stage }] = await Promise.all([import('./js/content.js'), import('./js/stage.js')]),
+    M = await loadModule('heart');
+  if (!M.lessons.length) throw no('The lessons did not arrive. Reload this page to try again.');
+  if (!stage.init()) return soft('The lessons arrived. There is no 3D in this browser, so the app shows pictures instead of models.');
+  const m = await stage.load('sarcomere');
+  if (!m.parts.size) throw no('A 3D model arrived damaged. Reload this page to try again.');
+  return `Work. A lesson file and a 3D model arrived whole after ${sec(performance.now() - t)}.`;
+});
+row('Use without internet', 'Looking', async say => {
+  const sw = isSecureContext && navigator.serviceWorker;
+  if (!sw) throw no('This browser cannot keep the app for later. Everything else can still work. Open the link in Chrome or Safari, not inside another app.');
+  const reg = await sw.getRegistration();
+  if (!reg) return soft('Nothing is kept yet. Open PhysioQuest once, then tap your picture at the top right and look for “Without internet”.');
+  say('Counting');
+  const keys = (await caches.keys()).filter(k => k.startsWith('pq-')),
+    n = (await Promise.all(keys.map(k => caches.open(k).then(c => c.keys())))).flat().length;
+  return `Works. ${n} files are kept on this phone.`;
+});
+const live = row('Live rooms', 'Calling the connection service', async say => {
+  const A = await import('./js/net.js'),
+    B = await import('./js/net.js?second'),
+    t = performance.now();
+  if (A.onClaude) return soft('Inside Claude, rooms use Claude’s own connection.');
+  let a, b;
+  try {
+    a = await A.openRoom(A.newCode(), { create: true });
+  } catch (e) {
+    throw no(e.message);
+  }
+  say('A room is open. Joining it from this same phone');
+  try {
+    b = await B.openRoom(a.code);
+  } catch {
+    a.leave();
+    return soft('Rooms can be opened here, but this network does not let a phone connect straight to another one. In a class on this network, somebody may need a relay: tap your picture in the app, then look for Calls.');
+  }
+  const up = performance.now() - t,
+    got = [];
+  let wake;
+  a.on('ping', d => a.send('pong', d));
+  b.on('pong', d => wake?.(d));
+  for (let n = 1; n < 6; n++) {
+    const s = performance.now(),
+      back = new Promise(r => (wake = r));
+    b.send('ping', { n });
+    if (!(await Promise.race([back, pause(6000).then(() => 0)]))) break;
+    got.push((performance.now() - s) / 2);
+  }
+  b.leave();
+  a.leave();
+  if (got.length < 3) return soft('A room opened, but messages did not come back. Try another network, such as Wi-Fi.');
+  return `Work. A room was open and joined after ${sec(up)}. What the tutor does arrives about ${sec(got.sort((x, y) => x - y)[got.length >> 1])} later.`;
+});
+row('Voice and video', 'Waiting for the test above', async say => {
+  await live;
+  if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) throw no('This browser cannot make calls. Open the link in Chrome or Safari, not inside another app. You can still follow a class and write in the chat.');
+  say('Looking for the way out of this network');
+  const { servers } = await import('./js/net.js'),
+    pc = new RTCPeerConnection({ iceServers: servers() }),
+    seen = [];
+  pc.onicecandidate = e => e.candidate && seen.push(e.candidate);
+  pc.createDataChannel('x');
+  await pc.setLocalDescription(await pc.createOffer());
+  await Promise.race([new Promise(r => (pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r())), pause(9000)]);
+  pc.close();
+  // seen from outside, a phone has a door. The same door for everybody: others find it. A new door for each: only some will
+  const out = seen.filter(c => c.type === 'srflx' && /\d+\.\d+\.\d+/.test(c.address || c.candidate)),
+    doors = new Set(out.map(c => c.port)).size;
+  if (seen.some(c => c.type === 'relay')) return 'Work. Your relay is ready for networks that refuse direct calls.';
+  if (!out.length) return soft('This network refuses direct calls. Try Wi-Fi, or ask your tutor to add a relay: picture at the top right, then Calls.');
+  return doors > 1 ? soft('Work with most people. This network is strict, so a call to somebody on another strict network can fail. A relay solves that.') : 'Work. This network allows direct calls.';
+});
+row('Reading aloud', 'Looking for a voice', async () => {
+  const s = window.speechSynthesis;
+  if (!s) return soft('This browser has no voice of its own, so lessons cannot be read aloud here.');
+  let l = s.getVoices();
+  for (let n = 0; !l.length && n < 20; n++) {
+    await pause(150);
+    l = s.getVoices();
+  }
+  return l.some(v => /^en/i.test(v.lang)) ? 'Works.' : soft('No English voice was found. On Android, look for “Text-to-speech” in the settings of the phone and add English.');
+});
+</script>
+</body>
+</html>

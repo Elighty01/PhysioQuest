@@ -1,7 +1,7 @@
 # PhysioQuest
 
-Human physiology in living 3D: 14 modules, 56 lessons, 14 labs, 9 games, a leaderboard, and live classes with voice,
-video, a shared board and slides.
+Human physiology in living 3D: 14 modules, 56 lessons with true stories and worked examples, 14 labs, 9 games, a
+leaderboard, and live classes with voice, video, a shared board and slides.
 It is a static website. There is nothing to build and no server to run.
 
 ## Run it on your computer
@@ -21,6 +21,35 @@ few minutes.
 After the first visit the site also opens without internet. Code and lessons are always fetched fresh when there is a
 connection. Models, pictures, fonts and libraries are kept on the visitor's device, so when you replace one of those,
 raise the number `SAVED` near the end of `js/main.js`.
+
+On the Me page a visitor can keep the whole course, about 39 MB, for use without internet. The list of files for that is
+`files.json`. After you add, remove or rename a file, run `npm run check` (it needs [Node.js](https://nodejs.org)) and
+commit `files.json` again.
+
+## Check your changes
+
+    npm run check
+
+It renews `files.json` and then reads the whole course: every question needs a right answer, every `[[key term]]` a
+meaning, every story a source, and every link, picture and script has to exist. It tells you the lesson and the mistake.
+GitHub runs the same check after every push (**Actions → Check the course**) and never changes the site.
+
+If something does not work for somebody, ask them to open
+[check.html](https://elighty01.github.io/PhysioQuest/check.html) on their phone and to send you a screenshot. It tests 3D
+drawing, downloads, use without internet, live rooms, calls and reading aloud.
+
+## Ways to learn
+
+- **Words** that are hard have a dotted line. A tap explains them. All of them are on one page, `#words`.
+- **True stories** and **worked examples** stand in the lessons and have pages of their own. The steps of an example open
+  one at a time.
+- **Search** (the magnifier at the top) looks through lessons, words, 1,600 parts of the body, labs and games.
+- **Today's five** are the same five questions for everybody, chosen by the date. The first try counts.
+- **What you know** shows the body in colours: red is shaky, yellow is getting there, green is strong. From there the weak
+  spots can be practised. A question answered wrong also comes back as a flashcard.
+- **The tutor** is Claude when the page runs inside Claude. On a website it answers from the course itself, and one tap
+  takes the question to claude.ai, also in Nigerian Pidgin, Yoruba, Hausa, Igbo and other languages.
+- **Face-off** is for two players and one phone between them.
 
 ## Live rooms
 
@@ -42,8 +71,12 @@ person who opens the room needs one: they tap their picture at the top right, lo
 user name and password. It stays on their device. Several companies give one for free after signing up. To give the same relay to
 everybody, set `config: { iceServers: [...] }` in the object above; on a public page anyone can read it there.
 
-Room codes have six letters, but they are not passwords: anyone who has the code can come in, and the names and messages
-people type are seen by everyone in the room. Because browsers connect directly, whoever opens a room could also find the
+**Read a lesson together.** The host opens a lesson for everyone, from the class page or from the lesson itself. All devices
+follow the host's place on the page and the turns of the model. Whoever scrolls away gets a button that leads back. The
+host sees how the class answers each question.
+
+Room codes have six letters, but they are not passwords: anyone who has the code can come in until the host taps **Close
+the door**, and the names and messages people type are seen by everyone in the room. Because browsers connect directly, whoever opens a room could also find the
 internet address of the people who join.
 
 ## Calls, the board and slides
@@ -90,6 +123,9 @@ Scores are counted on the player's own device, so the table is meant for fun and
 The cards of *What Happens Next?* and the cases of *Save the Patient* are plain text too, in `content/chains.md` and
 `content/patients.md`. The first lines of each file explain how a chain or a patient is written.
 
+*Quiz Clash* can also play questions that a tutor writes in the app (**Write my own questions**). They stay on the tutor's
+device, and travel to the class only when the game starts.
+
 ## Change the lessons
 
 Each file in `content/` is one module in plain text. Save, reload, done.
@@ -103,10 +139,15 @@ Each file in `content/` is one module in plain text. Save, reload, done.
     ~ Title of an analogy                then text, "- everyday thing = body part", and "! where it breaks"
     * Title of a table                   then "- name: value"
     + Clinical box      x Common mistake      ^ Go deeper
+    & Title | Where, when                a true story: paragraphs, "! what it shows", ": source | https://…"
+    # Title                              a worked example: the problem, "1. a step", "2. a step", "= the answer"
     ? Question                           then "= right answer", "- wrong answer" (three), ": why"
     ?tf   ?num   ?order   ?tap           true or false, a number, put in order, tap the model
     $ lab ap                             a link to a lab or a game
     % recap                              then "- one line each"
+
+The words that explain themselves are in `content/words.md`, one on each line: `word | other form = meaning`. A form in
+`[square brackets]` is only marked where a lesson writes it as `[[key term]]`.
 
 ## Where things are
 
@@ -117,6 +158,8 @@ Each file in `content/` is one module in plain text. Save, reload, done.
 | `js/tissue.js` | What muscle, bone, lung, fat and the rest look like close up |
 | `js/explorer.js`, `js/atlas.js` | The layers of the body, the search box, and a line about each of its 1,600 named pieces |
 | `js/labs/`, `js/games/`, `js/views/` | Labs, games and pages |
+| `js/words.js`, `js/tales.js`, `js/find.js`, `js/know.js` | Hard words, stories and examples, search, and what the reader knows |
+| `js/tutorsheet.js`, `js/together.js`, `js/own.js` | The tutor, reading a lesson together, and a tutor's own questions |
 | `js/physio.js` | The body simulation, ECG, nerve and gas equations |
 | `js/net.js`, `js/league.js` | Live rooms, and the leaderboard |
 | `js/call.js`, `js/callui.js` | The call: what travels, and what you see of it |
@@ -124,6 +167,7 @@ Each file in `content/` is one module in plain text. Save, reload, done.
 | `models/` | 3D models: a compressed `.glb` inside `.json`, so that every web host serves it. The body comes in four files: the organs first, then bones, muscles and fine vessels |
 | `art/` | Pictures for the 2D games: molecules, white cells, germs, the kidney tubule |
 | `plates/` | Still pictures of the models, for the moment before a model has loaded and for devices without 3D |
+| `tools/` | The checks that `npm run check` runs |
 
 ## Please review before teaching with it
 
