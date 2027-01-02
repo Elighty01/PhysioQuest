@@ -2,10 +2,11 @@
 import { h, icon, chip, btn, plate, toast } from '../ui.js';
 import { stage } from '../stage.js';
 import { partInfo } from '../models.js';
-import { LAYERS, PACKS, packOf, layerOf, alone, finder, bring, atlas } from '../explorer.js';
+import { LAYERS, PACKS, packOf, layerOf, alone, finder, bring, atlas, want } from '../explorer.js';
 import { MODULES, mod, loadModule } from '../content.js';
 import { S, done, due } from '../store.js';
 import { Body, ecg } from '../physio.js';
+import { ways } from './learn.js';
 const HOME = {
   heart: 'heart',
   arteries: 'vessels',
@@ -399,6 +400,7 @@ export async function view() {
           ),
         ),
     ),
+    h('section.band.dark', ways()),
     h(
       'section.band',
       h('div.head', h('h2', 'Fourteen systems'), h('a', { href: '#learn' }, 'See them all')),
@@ -459,7 +461,7 @@ export async function view() {
     async mounted() {
       last = performance.now();
       raf = requestAnimationFrame(draw);
-      if (S.set.saver) {
+      if (S.set.saver && !want.e) {
         load.remove();
         const go = btn(
           'Load the 3D body (2.4 MB)',
@@ -516,6 +518,11 @@ export async function view() {
         still.style.opacity = 0;
         load.remove();
         stage.set({ ...scene(), still: true });
+        if (want.e) {
+          const e = want.e; // asked for on the Search page
+          want.e = null;
+          await choose(e, true);
+        }
         if (!thin()) {
           await need(PACKS.Everything);
           atlas().catch(() => {});

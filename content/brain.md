@@ -90,6 +90,12 @@ x “Reflexes come from the brain”
 Many need only the spinal cord. Some, like the blink and the pupil’s response to light, use the brainstem. None of them needs the thinking cortex.
 ^ The muscle spindle
 Inside each muscle are tiny stretch sensors called spindles. They let you hold a cup steady while someone fills it: the load stretches the muscle, the spindle reports, and the muscle tightens, all without a thought. Another sensor in the tendon, the Golgi organ, reports force.
+# Where do the 30 milliseconds go?
+In a knee jerk the signal runs about half a metre up to the spinal cord and half a metre back, at about 60 metres a second. The synapse in the cord takes about 1 ms, and the one on the muscle another 1 ms. The muscle needs a few milliseconds before it pulls. Does it add up?
+1. The way: 1 m ÷ 60 m/s = 0.017 s, or **17 ms**.
+2. The two synapses: **2 ms**.
+3. That leaves 30 − 17 − 2 = about **11 ms** for the spindle to react and the muscle to start pulling.
+= It fits, and most of the time is spent on the road. In a tall person the reflex takes a little longer. When the myelin of the nerves is damaged, it takes much longer, and a doctor can measure that.
 ? In the knee jerk, what does the hammer actually do?
 = It stretches the muscle and its spindles
 - It hits the motor nerve in the knee
@@ -196,6 +202,12 @@ A clock in the hypothalamus follows daylight. In the evening the [[pineal gland]
 - Awake for 17 hours: reactions like 0.5 g/L of alcohol
 + The man who could not make new memories
 In 1953 surgeons removed both hippocampi of a young man, Henry Molaison, to stop his seizures. He kept his old memories and his intelligence, but could not form new ones. Yet he improved every day at drawing in a mirror, each time sure he had never tried it before.
+& Eleven days without sleep | San Diego, United States, 1964
+What happens to somebody who simply does not sleep? For a school science fair, 17-year-old Randy Gardner tried it. Two friends kept him awake, and the sleep researcher William Dement came to watch over him. Soon he could no longer hold on to new memories. He stopped after **264 hours**.
+Then he slept for almost fifteen hours and woke up by himself. His doctors found no lasting damage. But as an old man he was plagued by sleeplessness, and felt that the stunt had come back to haunt him.
+! Sleep is not a pause. It is when the day’s memories are sorted and kept, and nothing else can do that work. Please do not copy this. Attempts at the record are no longer accepted, because they are dangerous.
+: Arch Gen Psychiatry, 1966 | https://doi.org/10.1001/archpsyc.1966.01730130031005
+: NPR, 2024 | https://www.npr.org/2024/01/28/1227217274/sleep-deprivation-record
 x “The brain switches off when you sleep”
 In REM sleep it is almost as active as when awake. Even deep sleep is a different kind of work, with slow waves sweeping across the cortex.
 ^ How to study, according to your hippocampus

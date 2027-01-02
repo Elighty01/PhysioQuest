@@ -95,6 +95,12 @@ x “Deep breathing fills your blood with extra oxygen”
 In healthy lungs haemoglobin is already about 97% full. What deep breathing changes is carbon dioxide: it falls, and that is why you feel dizzy.
 ^ FEV₁ and the ratio
 FEV₁ is the volume blown out in the first second. Divide it by the whole forced breath (FVC). Below about 0.7 suggests obstruction. If FEV₁ improves clearly after an inhaler, it points to asthma. If it does not, think of COPD, usually from smoking or years of indoor smoke from wood and charcoal.
+# Six litres that are not six litres
+Two people each move 6 litres of air a minute. Ada breathes slowly: 500 mL, 12 times. Ben is frightened and pants: 250 mL, 24 times. In both, 150 mL of every breath only fill the pipes. Who gets more fresh air into the lungs?
+1. Ada: (500 − 150) × 12 = **4,200 mL** reach the air sacs.
+2. Ben: (250 − 150) × 24 = **2,400 mL** reach the air sacs.
+3. Ben loses 150 mL 24 times, and that is 3,600 of his 6,000 mL.
+= The same work, and little more than half the use. So help somebody who pants to breathe slowly and deeply. And someone who is tired and takes fast, shallow breaths can be in danger although the chest moves busily.
 ? FEV₁ is 1.8 L and FVC is 4.0 L. The pattern is…
 = obstructive
 - restrictive
@@ -189,6 +195,12 @@ Nerve cells in the [[medulla]] keep time, day and night. What they watch most cl
 - Dissolved, not on haemoglobin: about 3 mL
 + The gas you cannot smell
 Carbon monoxide comes from generators, charcoal and faulty heaters in closed rooms. People get a headache, feel sleepy and never wake up. The skin may even look pink, and a simple finger clip reads falsely normal. Fresh air first, then pure oxygen. Never run a generator indoors.
+& The balloon that went too high | France, 15 April 1875
+Three men rose from Paris in the balloon Zénith to study thin air. They knew the danger and had bags of oxygen with them. At 7,500 metres Gaston Tissandier wanted to breathe from his. **His arm would not move.** He tried to call out, and no words came. He was not afraid. What he felt, he wrote later, was an inner joy.
+The balloon climbed to about 8,600 metres. When it came down, Tissandier was alive. His two friends, Joseph Crocé-Spinelli and Théodore Sivel, were dead.
+! Why did nobody gasp for air? Because what makes you gasp is mostly **carbon dioxide**, and they were breathing that out as usual. Lack of oxygen does not hurt. It quietly switches off the brain that should notice it. That is why, in an aeroplane, you put on your own mask before you help anyone else.
+: The Zénith, 1875 | https://www.amusingplanet.com/2026/10/the-zenith-balloon-tragedy-of-1875.html
+: U.S. Centennial of Flight Commission | https://webarchive.library.unt.edu/eot2008/20080916072409/http://centennialofflight.gov/essay/Lighter_than_air/early_scientific_balloons/LTA7.htm
 x “You need to breathe because oxygen runs low”
 Hold your breath. The urge comes from rising carbon dioxide while your oxygen is still nearly normal. Swimmers who hyperventilate first wash carbon dioxide out, lose the warning, and can faint under water.
 ^ Oxygen from mother to baby

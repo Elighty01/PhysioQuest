@@ -90,6 +90,12 @@ A layer of thick [[mucus]] with bicarbonate trapped inside keeps the wall nearly
 - Surface cells replaced every: 3–5 days
 + Ulcers: the doctor who drank bacteria
 For decades people blamed stress and spices. In 1984 Barry Marshall swallowed a culture of [[Helicobacter pylori]] and got gastritis himself. Most ulcers come from this germ or from painkillers such as ibuprofen, which block the protective prostaglandins. Antibiotics plus an acid blocker cure most of the first kind.
+& The stomach that blushed | New York, United States, 1941
+When Tom was nine, he took a gulp from a beer bucket. It was not beer but boiling soup. His gullet was burned so badly that it closed, and doctors made an opening from his skin into his stomach. He lived with it for the rest of his life.
+Many years later two doctors, Stewart Wolf and Harold Wolff, were allowed to look in through that opening, day after day. When Tom was frightened, his face turned pale, **and so did his stomach**. When a clerk made him angry, both turned red and acid poured out.
+! The same nerves that reach the heart reach the stomach. Feelings change its blood flow and its acid, and you can trust your butterflies. It does not follow that worry alone makes ulcers. Most come from a germ or from painkillers.
+: TIME, 1943 | https://content.time.com/time/subscriber/article/0,33009,777974-1,00.html
+: Oklahoma Medical Research Foundation | https://omrf.org/findings/the-strange-case-of-tom-little/5
 x “Heartburn has something to do with the heart”
 Acid slips up through a weak ring of muscle into the oesophagus, which has no shield. But pain in the chest that spreads, or comes with sweating or breathlessness, must be treated as the heart until proven otherwise.
 ^ The alkaline tide
@@ -145,6 +151,12 @@ x “Most digestion happens in the stomach”
 The stomach mainly stores, churns and sterilises. Nearly all digestion and absorption happens in the small intestine. People can live without a stomach, but not without a small intestine, unless they are fed through a vein.
 ^ Coeliac disease: flattened fingers
 In some people gluten from wheat, barley and rye makes the immune system attack the lining. The villi shrink to stubble, and the surface shrinks with them. Weight loss, anaemia and diarrhoea follow. Without gluten the villi grow back within months.
+# Nine litres in, a cupful out
+Every day about 9 litres of fluid enter the gut: 2 that you drink and 7 of your own juices. The small intestine takes back 7.5 litres and the colon 1.4. The colon can manage about 4.5 litres at most. What happens when an infection makes the small intestine take back only 4?
+1. On a normal day: 9 − 7.5 − 1.4 = **0.1 litres** leave the body, in the stool.
+2. Ill: 9 − 4 = **5 litres** arrive at the colon.
+3. Even at its best the colon leaves 5 − 4.5 = **0.5 litres**. That is five times the normal amount: diarrhoea.
+= And an irritated colon is not at its best, so a person with cholera can lose ten litres a day. The glucose door in the small intestine still works, though. That is why oral rehydration solution helps when nothing else is at hand.
 ?order Fat, from plate to blood
 1. Bile salts break it into droplets
 2. Lipase splits it

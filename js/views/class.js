@@ -1,12 +1,14 @@
 // The live classroom. Everything shared travels as small pieces of state, so late arrivals see the lesson as it is now.
 import { h, put, icon, btn, chip, face, toast, sheet, ask, S as T, shuffle, pickOne } from '../ui.js';
 import { S, save } from '../store.js';
-import { net, openRoom, newCode, cleanCode, onClaude, caps, uid, myName } from '../net.js';
+import { net, openRoom, newCode, cleanCode, onClaude, caps, uid, myName, wakeServer } from '../net.js';
 import { stage, noThree } from '../stage.js';
 import { partName, partInfo } from '../models.js';
 import { LAYERS, PACKS, atlas } from '../explorer.js';
 import { GAMES } from '../games/index.js';
-import { quizPool } from '../content.js';
+import { quizPool, loadAll } from '../content.js';
+import { readTogether } from '../together.js';
+import { ownSheet } from '../own.js';
 import { classes, roomTable } from '../league.js';
 import { callCard, callStrip, callView, person } from '../callui.js';
 import { boardView } from '../board.js';
@@ -29,6 +31,7 @@ const invite = async R => {
   );
 };
 export function roomPanel({ compact, code: asked } = {}) {
+  if (!net.room) wakeServer(); // it may be asleep, and somebody is about to open a room or to join one
   const box = h('div.box', { style: { background: 'var(--drape2)', color: 'var(--bone)' } });
   let role = S.role || 'student',
     busy = false,
@@ -127,7 +130,7 @@ export function roomPanel({ compact, code: asked } = {}) {
       busy = true;
       msg.textContent = 'Connecting…';
       try {
-        await openRoom(old || (create ? newCode() : code.value), { create, role, again: !!old });
+        await openRoom(old || (create ? newCode() : code.value), { create, role, again: !!old, say: t => (msg.textContent = t) });
         snd.good();
       } catch (e) {
         msg.textContent = e.message || 'Could not connect. Try again.';
@@ -293,6 +296,7 @@ function lobby(code) {
           !onClaude && 'Raise a hand to speak, or to be handed the model',
           'Tell the tutor quietly: got it, slow down, or lost',
           'Instant polls and questions from all 14 systems',
+          'Read a lesson together, line by line',
           'Start any game for the whole room',
           onClaude ? 'A board: point, draw over the model, write' : 'A board: point, draw over the model, write, show your slides',
           'Chat and shared notes',
@@ -370,6 +374,8 @@ function live(R) {
     note = h('div'),
     games = h('div.scroll'),
     ranks = h('div.stack', { style: { gap: '12px' } }),
+    door = h('div.row'),
+    reading = h('div.stack', { style: { gap: '12px' } }),
     head = h('div.row', { style: { 'justify-content': 'space-between' } });
   const say = h('input', { type: 'text', id: 'chat-text', maxlength: 240, 'aria-label': 'Message', placeholder: 'Say something to the room' }),
     sendMsg = () => {
@@ -600,7 +606,12 @@ function live(R) {
     if (!q) {
       polls.replaceChildren(
         amHost()
-          ? h('div.row', btn('Ask a question from the bank', bank, { icon: 'bulb' }), btn('Make a quick poll', quick, { icon: 'plus' }))
+          ? h(
+              'div.row',
+              btn('Ask a question from the bank', bank, { icon: 'bulb' }),
+              btn('Ask one of my own', ask1, { icon: 'pen' }),
+              btn('Make a quick poll', quick, { icon: 'plus' }),
+            )
           : h('p.muted', 'No question just now.'),
       );
       return;
@@ -670,6 +681,31 @@ function live(R) {
       setS({
         poll: { i: Date.now().toString(36), q: q.q.slice(0, 220), o: o.map(x => x.slice(0, 110)), r: o.indexOf(q.right), w: q.why.slice(0, 260) },
       });
+    },
+    /* a question the tutor wrote before the lesson */
+    ask1 = () => {
+      if (!S.own?.length) return ownSheet(() => S.own?.length && ask1());
+      const w = sheet(
+        'My own questions',
+        h(
+          'div.stack',
+          S.own.map(x =>
+            h(
+              'button.opt',
+              {
+                type: 'button',
+                onclick: () => {
+                  const o = shuffle(x.opts);
+                  w.close();
+                  setS({ poll: { i: Date.now().toString(36), q: x.q, o, r: o.indexOf(x.right), w: x.why } });
+                },
+              },
+              h('span', x.q),
+            ),
+          ),
+          btn('Write or change them', () => (w.close(), ownSheet(() => S.own?.length && ask1())), { kind: 'quiet', icon: 'pen' }),
+        ),
+      );
     },
     quick = () => {
       const q = h('input', { type: 'text', id: 'poll-q', maxlength: 160, placeholder: 'Your question', 'aria-label': 'Your question' }),
@@ -787,6 +823,70 @@ function live(R) {
         ),
       );
     }
+  };
+  /* a closed door: whoever is in may come back, nobody else comes in */
+  const drawDoor = () => {
+    const shut = Array.isArray(s().lk);
+    if (same('door', [amHost(), shut])) return;
+    put(
+      door,
+      amHost()
+        ? [
+            chip(
+              shut ? 'The door is closed' : 'Close the door',
+              shut,
+              () =>
+                setS({
+                  lk: shut
+                    ? null
+                    : R.list()
+                        .map(p => p.p.id)
+                        .filter(Boolean),
+                }),
+              shut ? 'check' : 'out',
+            ),
+            h('span.muted.small', shut ? 'Nobody new can come in. Tap to open it again.' : 'Anyone who has the code can come in.'),
+          ]
+        : shut && h('span.muted.small', 'The door is closed: nobody new can come in.'),
+    );
+  };
+  /* one lesson, open on every device, and everybody at the same line */
+  const drawReading = async () => {
+    const now = s().m === 'read' ? s().l : '';
+    if (same('reading', [amHost(), now])) return;
+    if (!amHost())
+      return put(
+        reading,
+        now
+          ? h('div.row', h('a.btn.red', { href: '#l-' + now.replace('/', '-') }, icon('learn', 20), 'Go to the lesson'))
+          : h('p.muted', 'The host can open a lesson for everyone here.'),
+      );
+    const all = await loadAll(),
+      pick = h(
+        'select',
+        { id: 'read-lesson', 'aria-label': 'Lesson' },
+        all.map(M =>
+          h(
+            'optgroup',
+            { label: M.title },
+            M.lessons.map(L => h('option', { value: L.key, selected: L.key === now || null }, L.title)),
+          ),
+        ),
+      );
+    const near = all.find(M => M.id === MOD[real(s().model)]);
+    if (!now && near) pick.value = near.lessons[0].key;
+    put(
+      reading,
+      h('p.muted', 'The lesson opens on every device and follows your place on the page. You see how the class answers each question.'),
+      h(
+        'div.toclaude.flat',
+        h(
+          'div.row',
+          pick,
+          btn('Open for everyone', () => readTogether(pick.value), { kind: 'red' }),
+        ),
+      ),
+    );
   };
   let mk = '';
   const drawModels = () => {
@@ -920,6 +1020,8 @@ function live(R) {
     drawChat(l);
     drawNote();
     drawModels();
+    drawDoor();
+    drawReading();
     drawRanks();
     title.hidden = !amHost();
     if (amHost() && title.value.trim() && !s().cn && !upd.cn) {
@@ -945,8 +1047,9 @@ function live(R) {
         infoBox,
         act,
         pulse,
-        sect('Who is here', people),
+        sect('Who is here', people, door),
         sect('Question time', polls),
+        sect('Read a lesson together', reading),
         sect('Notes', note),
         sect('Chat', chat, h('div.say', say, h('button.btn.red', { type: 'button', 'aria-label': 'Send', onclick: sendMsg }, icon('send')))),
         sect('Play as a room', games),

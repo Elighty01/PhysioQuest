@@ -8,7 +8,7 @@ import { MODELS, partName, tissueOf } from './models.js';
 import { TISSUE, TISSUE_VERT, TISSUE_FRAG, PIECE_VERT, detailTexture, noiseTexture } from './tissue.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, z, -y); // Blender (z up) -> three (y up)
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => document.documentElement.hasAttribute('data-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const U = {
   // uniforms shared by every tissue
   uT: { value: 0 },
@@ -1065,6 +1065,7 @@ class Stage {
           p.ghost = ghostMat(M.ghostColor?.[p.name] || M.ghostTint || 0x9fe9e2, p.pieces);
           p.ghost.userData.u.uKind.value = p.kind;
         }
+        p.ghost.userData.u.uC.value.set(st.tint?.[p.name] || M.ghostColor?.[p.name] || M.ghostTint || 0x9fe9e2);
         p.mesh.material = p.ghost;
         p.mesh.renderOrder = 6;
       } else {
@@ -1259,7 +1260,7 @@ class Stage {
     }
     dist /= zoom || 1;
     const to = tgt.clone().addScaledVector(dir, dist);
-    if (jump || reduced) {
+    if (jump || reduced()) {
       this.cam.position.copy(to);
       this.ctl.target.copy(tgt);
       this.fly = null;
@@ -1553,7 +1554,7 @@ class Stage {
         this.cam.updateProjectionMatrix();
       }
     }
-    this.ctl.autoRotate = !!this.auto && !reduced && now - (this.touched || 0) > 5000 && !this.fly;
+    this.ctl.autoRotate = !!this.auto && !reduced() && now - (this.touched || 0) > 5000 && !this.fly;
     this.ctl.autoRotateSpeed = this.auto || 0;
     this.ctl.update(dt);
     if (this.model)

@@ -17,7 +17,10 @@ const blank = () => ({
   cards: {},
   notes: {},
   ans: {},
-  set: { sound: true, saver: false, voice: 1 },
+  miss: {}, // questions answered wrong and not yet right: when
+  daily: null, // the five of the day: { d: the day, s: right ones, g: [1, 0, …] }
+  own: [], // questions a tutor has written for Quiz Clash
+  set: { sound: true, saver: false, voice: 1, big: false, calm: false, theme: '' },
   pid: '', // a random number for this device, so that a player keeps one row in the leaderboard
   table: {}, // other players: name, picture and best scores
   classes: {},
@@ -89,11 +92,14 @@ function merge(o) {
     if (g?.wk && (!m.wk || g.wk.w > m.wk.w || (g.wk.w === m.wk.w && g.wk.s > m.wk.s))) m.wk = g.wk;
   }
   for (const k of ['team', 'won']) S[k] ||= o[k];
+  if (o.daily && (!S.daily || o.daily.d > S.daily.d)) S.daily = o.daily;
+  if (Array.isArray(o.own) && !S.own?.length) S.own = o.own;
   for (const k of ['table', 'classes']) for (const [i, r] of Object.entries(o[k] || {})) if (r && !(S[k][i]?.at >= r.at)) S[k][i] = r;
   for (const k of ['lessons', 'quiz', 'labs', 'badges', 'cards', 'days', 'ans'])
     for (const [i, v] of Object.entries(o[k] || {}))
       if (!(i in S[k]) || (typeof v === 'number' && v > S[k][i]) || v?.best > S[k][i]?.best || (v?.done && !S[k][i]?.done)) S[k][i] = v;
       else if (Array.isArray(v) && Array.isArray(S[k][i])) S[k][i] = [...new Set([...S[k][i], ...v])];
+  for (const [i, v] of Object.entries(o.miss || {})) if (v > (S.miss[i] || 0) && !(S.cards[i]?.b > 0)) S.miss[i] = v;
   if (!S.name && o.name) S.name = o.name;
   return true;
 }
@@ -104,8 +110,8 @@ function clear() {
 }
 /* The same page open in two tabs (each link from a chat opens a new one). Before a tab saves, it takes over what the other
    one has changed since: what only the other touched is taken as it is, what both touched is merged. */
-const ONE = ['name', 'nick', 'av', 'role', 'set', 'seat', 'pid'],
-  MANY = ['lessons', 'quiz', 'games', 'labs', 'badges', 'cards', 'days', 'ans', 'notes', 'table', 'classes'],
+const ONE = ['name', 'nick', 'av', 'role', 'set', 'seat', 'pid', 'own', 'daily'],
+  MANY = ['lessons', 'quiz', 'games', 'labs', 'badges', 'cards', 'days', 'ans', 'miss', 'notes', 'table', 'classes'],
   alike = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 function takeOver(text) {
   let o, was;
@@ -204,6 +210,8 @@ export const BADGES = {
   star: ['Full marks', 'Earn three stars in a game', () => Object.values(S.games).some(g => g?.best >= 850)],
   tour: ['Grand round', 'Play all nine games', () => Object.values(S.games).filter(g => g?.plays).length >= 9],
   cards: ['Long-term memory', 'Review 50 flashcards', () => (S.cardN || 0) >= 50],
+  daily: ['Five of five', 'Get all of Today’s five right', () => S.daily?.s === 5],
+  mend: ['Healed', 'Turn 10 weak spots into right answers', () => (S.mendN || 0) >= 10],
 };
 export const done = () => Object.values(S.lessons).filter(l => l.done).length;
 function check() {
@@ -221,6 +229,19 @@ export const addCards = ids => {
   for (const i of ids) S.cards[i] ||= { b: 0, d: Date.now() };
   save();
 };
+/* a question answered wrong: it is a weak spot until it is answered right, and comes back as a card in a few minutes */
+export function missed(q) {
+  (S.miss ||= {})[q.key] = Date.now();
+  if (['choice', 'tf', 'num'].includes(q.kind) && !q.part) S.cards[q.key] = { ...S.cards[q.key], b: 0, d: Date.now() + 3e5 };
+  save();
+}
+/* answered right at the first try: no longer a weak spot */
+export function mended(key) {
+  if (!S.miss?.[key]) return;
+  delete S.miss[key];
+  S.mendN = (S.mendN || 0) + 1;
+  save();
+}
 export const due = () =>
   Object.entries(S.cards)
     .filter(([, c]) => c.d <= Date.now())
@@ -229,6 +250,8 @@ export function gradeCard(id, ok) {
   const c = (S.cards[id] ||= { b: 0 });
   c.b = ok ? Math.min(5, c.b + 1) : 0;
   c.d = Date.now() + (ok ? GAP[c.b] * 864e5 : 6e4);
+  if (ok) mended(id);
+  else (S.miss ||= {})[id] = Date.now();
   S.cardN = (S.cardN || 0) + 1;
   save();
 }

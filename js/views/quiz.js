@@ -1,7 +1,7 @@
 import { h, icon, btn, shuffle, put, S as T } from '../ui.js';
 import { loadModule } from '../content.js';
 import { S, save, gain } from '../store.js';
-import { question } from '../ask.js';
+import { series } from '../ask.js';
 import * as snd from '../sound.js';
 export async function view({ id }) {
   const M = await loadModule(id),
@@ -11,37 +11,18 @@ export async function view({ id }) {
       { style: { 'max-width': '760px' } },
       h('div.stack', h('a', { href: '#m-' + id }, 'Back to ' + M.title), h('h1', M.title + ' quiz'), box),
     );
-  let n = 0,
-    ok = 0,
+  let ok = 0,
     miss = [];
   const start = () => {
     const by = shuffle(M.lessons).flatMap(l => shuffle(l.qs.filter(q => q.kind !== 'tap')).slice(0, 3)),
       qs = shuffle(by).slice(0, 10);
-    n = ok = 0;
-    miss = [];
-    const bar = h('div.bar', h('i')),
-      next = h('div');
-    const show = () => {
-      bar.style.setProperty('--w', (n / qs.length) * 100 + '%');
-      if (n >= qs.length) return end(qs.length);
-      next.replaceChildren();
-      box.replaceChildren(
-        bar,
-        question(qs[n], {
-          n: n + 1,
-          seed: Math.random(),
-          onDone: (r, q) => {
-            if (r) ok++;
-            else miss.push(q);
-            n++;
-            next.replaceChildren(btn(n < qs.length ? 'Next question' : 'See the result', show, { kind: 'red', icon: 'next' }));
-            next.firstChild.focus({ preventScroll: true });
-          },
-        }),
-        next,
-      );
-    };
-    show();
+    series(box, qs, {
+      end: got => {
+        ok = got.filter(Boolean).length;
+        miss = qs.filter((q, i) => !got[i]);
+        end(qs.length);
+      },
+    });
   };
   const end = t => {
     const p = ok / t,

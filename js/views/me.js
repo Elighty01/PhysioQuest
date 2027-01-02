@@ -1,6 +1,7 @@
 import { h, icon, btn, chip, face, AV, toast, ask, sheet, S as T, shuffle, download } from '../ui.js';
 import { S, save, rank, streak, done, BADGES, today, due, gradeCard, exportData, importData, resetAll } from '../store.js';
-import { MODULES, findQ } from '../content.js';
+import { MODULES, findQ, loadAll } from '../content.js';
+import { look } from '../look.js';
 import { head } from '../main.js';
 import { net, board, myName, onClaude } from '../net.js';
 import { record } from '../league.js';
@@ -19,12 +20,7 @@ function me() {
       const k = rank(),
         st = streak(),
         d = done(),
-        days = Array.from({ length: 14 }, (_, i) => {
-          const x = new Date();
-          x.setDate(x.getDate() - 13 + i);
-          return [x, S.days[today(x)] || 0];
-        }),
-        mx = Math.max(40, ...days.map(x => x[1]));
+        kept = Object.entries(S.notes).filter(([, x]) => x.trim());
       const name = h('input', {
         type: 'text',
         id: 'my-name',
@@ -91,40 +87,7 @@ function me() {
             ].map(([a, b]) => h('div', h('b', { style: { 'font-size': '34px' } }, a), h('span', b))),
           ),
         ),
-        h(
-          'section.stack',
-          h('h2', 'The last two weeks'),
-          h(
-            'div',
-            {
-              role: 'img',
-              'aria-label': 'Points per day',
-              style: {
-                display: 'grid',
-                'grid-template-columns': 'repeat(14,1fr)',
-                gap: '5px',
-                height: '110px',
-                'align-items': 'end',
-                'max-width': '640px',
-              },
-            },
-            days.map(([x, v]) =>
-              h(
-                'div',
-                { title: `${v} XP`, style: { display: 'grid', gap: '5px', 'justify-items': 'center' } },
-                h('i', {
-                  style: {
-                    width: '100%',
-                    height: Math.max(4, (v / mx) * 80) + 'px',
-                    'border-radius': '6px',
-                    background: v ? 'var(--hot)' : '#ffffff22',
-                  },
-                }),
-                h('span', { style: { 'font-size': '13px', color: 'var(--bone2)' } }, 'SMTWTFS'[x.getDay()]),
-              ),
-            ),
-          ),
-        ),
+        h('section.stack', h('h2', 'The last twelve weeks'), weeks()),
         h(
           'section.stack',
           h('h2', 'Systems'),
@@ -182,6 +145,20 @@ function me() {
               h('p', `${due().length} ready now, ${Object.keys(S.cards).length} in your deck`),
             ),
             h(
+              'a.tile',
+              { href: '#know' },
+              icon('body', 32),
+              h('h3', 'What you know'),
+              h('p', 'Your own body, in the colours of what sits firmly and what does not.'),
+            ),
+            h(
+              'button.tile',
+              { type: 'button', onclick: notesSheet },
+              icon('note', 32),
+              h('h3', 'My notes'),
+              h('p', kept.length ? `Notes on ${kept.length} ${kept.length === 1 ? 'lesson' : 'lessons'}` : 'Write one at the end of any lesson.'),
+            ),
+            h(
               'button.tile',
               { type: 'button', onclick: certificate },
               icon('cap', 32),
@@ -216,6 +193,28 @@ function me() {
               'heart',
             ),
             chip(
+              'Larger text',
+              !!S.set.big,
+              () => {
+                S.set.big = !S.set.big;
+                save();
+                look();
+                draw();
+              },
+              'type',
+            ),
+            chip(
+              'Less movement',
+              !!S.set.calm,
+              () => {
+                S.set.calm = !S.set.calm;
+                save();
+                look();
+                draw();
+              },
+              'pause',
+            ),
+            chip(
               'Save data: load 3D only when I ask',
               S.set.saver,
               () => {
@@ -241,7 +240,25 @@ function me() {
               }),
             ),
           ),
+          !window.claude &&
+            h(
+              'div.row',
+              h('span', { style: { 'font-weight': 600 } }, 'Colours of the lessons'),
+              [
+                ['', 'Like my device'],
+                ['light', 'Light'],
+                ['dark', 'Dark'],
+              ].map(([v, l]) =>
+                chip(l, (S.set.theme || '') === v, () => {
+                  S.set.theme = v;
+                  save();
+                  look();
+                  draw();
+                }),
+              ),
+            ),
         ),
+        pack(),
         !onClaude &&
           h(
             'section.stack',
@@ -275,7 +292,7 @@ function me() {
             h(
               'p.muted',
               { style: { 'max-width': '62ch' } },
-              'In a call, voices, cameras and screens go straight to the device of the person who opened the room, which passes them on to the others. They are encrypted on the way. PhysioQuest does not record or store them. As in any call, somebody could still film their own screen.',
+              'In a small call, voices, cameras and screens go straight to the device of the person who opened the room, which passes them on to the others. In a big one, and on networks that block direct connections, a video server (Cloudflare) or the class server passes them on. They are encrypted on the way. PhysioQuest does not record or store them. As in any call, somebody could still film their own screen.',
             ),
           h(
             'div.row',
@@ -338,12 +355,124 @@ function me() {
               { kind: 'quiet', icon: 'bin' },
             ),
             h('a.btn.quiet', { href: '#about' }, 'Credits and sources'),
+            !window.claude && h('a.btn.quiet', { href: 'check.html' }, 'Check this phone'),
+          ),
+        ),
+        h(
+          'section.stack',
+          h('h2', 'From the same family'),
+          h(
+            'div.duo.on-teal',
+            h(
+              'a.tile',
+              { href: 'https://elighty01.github.io/Bodybase/', target: '_blank', rel: 'noopener' },
+              icon('body', 32),
+              h('h3', 'BodyBase'),
+              h('p', 'Human anatomy on a 3D body'),
+            ),
+            h(
+              'a.tile',
+              { href: 'https://elighty01.github.io/metabolis/', target: '_blank', rel: 'noopener' },
+              icon('labs', 32),
+              h('h3', 'Metabolis'),
+              h('p', 'Medical biochemistry, molecule by molecule'),
+            ),
           ),
         ),
       );
     };
   draw();
   return { title: 'You', node: box };
+}
+/* one square for every day, darker for more points. Weeks start on Monday */
+function weeks() {
+  const now = new Date(),
+    dow = (now.getDay() + 6) % 7,
+    l = Array.from({ length: 84 }, (_, i) => {
+      const x = new Date(now);
+      x.setDate(x.getDate() + i - 77 - dow);
+      return [x, x > now ? -1 : S.days[today(x)] || 0];
+    }),
+    n = l.filter(x => x[1] > 0).length;
+  return h(
+    'div.stack',
+    h(
+      'div.heat',
+      { role: 'img', 'aria-label': `Studied on ${n} of the last ${l.filter(x => x[1] >= 0).length} days` },
+      l.map(([x, v]) =>
+        h('i', {
+          'data-n': v < 0 ? 'x' : !v ? 0 : v < 40 ? 1 : v < 120 ? 2 : 3,
+          title: v < 0 ? '' : `${x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: ${v} XP`,
+        }),
+      ),
+    ),
+    h(
+      'p.muted',
+      n
+        ? `You studied on ${n} ${n === 1 ? 'day' : 'days'}. Each square is a day, and each column is a week.`
+        : 'Each square is a day. Study today to fill the first one.',
+    ),
+  );
+}
+/* all notes in one place, ready to copy */
+async function notesSheet() {
+  const all = await loadAll(),
+    l = all.flatMap(M => M.lessons.map(L => ({ M, L, x: (S.notes[L.key] || '').trim() }))).filter(n => n.x);
+  sheet(
+    'My notes',
+    l.length
+      ? h(
+          'div.stack',
+          btn(
+            'Copy all of them',
+            () =>
+              navigator.clipboard?.writeText(l.map(n => `${n.M.title}: ${n.L.title}\n${n.x}`).join('\n\n')).then(
+                () => toast('Notes copied'),
+                () => toast('Copying was blocked'),
+              ),
+            { icon: 'copy' },
+          ),
+          l.map(n => h('div.note', h('a', { href: `#l-${n.M.id}-${n.L.id}` }, `${n.M.title}: ${n.L.title}`), h('p', n.x))),
+        )
+      : h('p', 'No notes yet. At the end of every lesson there is a place to write in your own words. They all come together here.'),
+  );
+}
+/* on a website: the whole course on this device. The helper in sw.js does the work and says how far it is */
+function pack() {
+  const sw = navigator.serviceWorker;
+  if (window.claude || !sw?.controller) return null;
+  const say = h('p.muted', { 'aria-live': 'polite', style: { 'max-width': '62ch' } }, 'Looking at what is here already…'),
+    bar = h('div.bar', { hidden: true, style: { 'max-width': '420px' } }, h('i')),
+    b = btn(
+      'Keep the whole course here',
+      () => {
+        b.disabled = true;
+        bar.hidden = false;
+        sw.controller.postMessage({ all: true });
+      },
+      { icon: 'wifi', disabled: true },
+    ),
+    hear = ({ data: d }) => {
+      if (!b.isConnected) return sw.removeEventListener('message', hear);
+      if (!d?.pack) return;
+      const { have, of, mb, left, done, error } = d.pack;
+      bar.style.setProperty('--w', (have / of) * 100 + '%');
+      if (error) {
+        b.disabled = false;
+        say.textContent = 'That did not finish. Check your connection and try again. What has arrived is kept.';
+      } else if (have >= of) {
+        b.remove();
+        bar.remove();
+        say.textContent = `The whole course is on this device (${mb} MB). Lessons, models, labs and games open without internet.`;
+        if (done) toast('The whole course is on this device');
+      } else if (!d.pack.busy) {
+        b.disabled = false;
+        say.textContent = `Lessons, models, labs and games, for the bus and for bad connections. ${left} MB still to load, ${mb} MB in all. Calls and rooms need internet.`;
+      } else say.textContent = `${left} MB to go. Keep this page open.`;
+    };
+  sw.addEventListener('message', hear);
+  sw.controller.postMessage({ check: true });
+  return h('section.stack', h('h2', 'Without internet'), say, bar, h('div.row', b));
 }
 async function certificate() {
   const n = done(),
@@ -572,7 +701,7 @@ function about() {
         h('h2', 'Software and type'),
         h(
           'p',
-          'Three.js, meshoptimizer, PeerJS and fflate (MIT licence), and pdf.js by Mozilla (Apache licence 2.0). Typefaces: Gabarito, and Atkinson Hyperlegible Next and Mono, designed by the Braille Institute for readers with low vision (SIL Open Font License).',
+          'Three.js, meshoptimizer, PeerJS and fflate (MIT licence), pdf.js by Mozilla (Apache licence 2.0), and the voice codec Opus by Xiph.Org and others (BSD licence). Typefaces: Gabarito, and Atkinson Hyperlegible Next and Mono, designed by the Braille Institute for readers with low vision (SIL Open Font License).',
         ),
       ),
       h('a.btn', { href: '#body' }, 'Back to the body'),
@@ -630,7 +759,7 @@ function relaySheet(done) {
         'div.stack',
         h(
           'p',
-          'Some mobile networks do not let two phones connect straight to each other. A relay (its technical name is TURN server) passes everything on. Only the person who opens the room needs one. Some companies give one for free: make an account there and copy its details here. They stay on this device.',
+          'Some mobile networks do not let two phones connect straight to each other. Then the class server helps by itself: the room works, and voices and still pictures come through. With a relay of your own (its technical name is TURN server) the direct way works there too. Only the person who opens the room needs one. Some companies give one for free: make an account there and copy its details here. They stay on this device.',
         ),
         uBox,
         nBox,

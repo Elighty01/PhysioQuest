@@ -1,31 +1,52 @@
 // Quiz Clash. In a room everybody goes from question to question together; every device scores itself.
 import { h, icon, btn, chip, shuffle, rng, S as T, clamp } from '../ui.js';
 import { quizPool, findQ, MODULES } from '../content.js';
+import { S } from '../store.js';
+import { ownSheet, pickOwn } from '../own.js';
 import { hud, frame } from './kit.js';
 import * as snd from '../sound.js';
 const TIME = 20,
   SHOW = 6.5,
   N = 10;
-export const options = { mods: [] };
+export const options = { mods: [], own: false };
+/* a question somebody has written: it came with the state of the room, so it is looked at with care */
+const own = (x, n) =>
+  x && Array.isArray(x.opts) && x.opts.length > 1 && x.opts.includes(x.right)
+    ? { key: 'own' + n, q: String(x.q).slice(0, 220), right: String(x.right), opts: x.opts.slice(0, 5).map(String), why: String(x.why || '') }
+    : null;
 export function setup() {
   const row = h('div.scroll', { style: { 'max-width': '640px' } }),
     paint = () =>
       row.replaceChildren(
-        chip('All systems', !options.mods.length, () => {
+        chip('All systems', !options.own && !options.mods.length, () => {
           options.mods = [];
+          options.own = false;
           paint();
         }),
+        chip(S.own?.length ? `My own (${S.own.length})` : 'My own', !!options.own, () => {
+          options.own = true;
+          paint();
+          if (!S.own?.length) ownSheet(() => ((options.own = !!S.own?.length), paint()));
+        }),
         ...MODULES.map(m =>
-          chip(m.title, options.mods.includes(m.id), () => {
+          chip(m.title, !options.own && options.mods.includes(m.id), () => {
+            options.own = false;
             options.mods = options.mods.includes(m.id) ? options.mods.filter(x => x !== m.id) : [...options.mods, m.id];
             paint();
           }),
         ),
       );
   paint();
-  return h('div', { style: { width: '100%' } }, h('p', { style: { margin: '0 auto 8px' } }, 'Questions from'), row);
+  return h(
+    'div',
+    { style: { width: '100%' } },
+    h('p', { style: { margin: '0 auto 8px' } }, 'Questions from'),
+    row,
+    btn('Write my own questions', () => ownSheet(() => ((options.own = !!S.own?.length), paint())), { kind: 'quiet', icon: 'pen' }),
+  );
 }
 export async function prepare(seed) {
+  if (options.own && S.own?.length) return pickOwn(shuffle(S.own, rng('q' + seed)), N);
   const p = await quizPool(options.mods);
   return shuffle(p, rng('q' + seed))
     .slice(0, N)
@@ -68,7 +89,7 @@ export function start(ctx) {
     i = n;
     ph = 'load';
     mine = null;
-    q = await findQ(keys[n]).catch(() => null);
+    q = typeof keys[n] === 'object' ? own(keys[n], n) : await findQ(keys[n]).catch(() => null);
     if (over || i !== n) return;
     if (!q) {
       ph = 'show'; // this device does not have that question: go on without it
@@ -78,7 +99,7 @@ export function start(ctx) {
       return;
     }
     const M = MODULES.find(m => m.id === q.mod);
-    art.src = `plates/${M.plate}.webp`;
+    art.src = `plates/${M?.plate || 'hero'}.webp`;
     t = 0;
     const o = shuffle(q.opts, rng(q.key + ctx.seed));
     bar = h('div.bar', { style: { '--w': '100%', height: '11px' } }, h('i'));
@@ -88,7 +109,7 @@ export function start(ctx) {
         'button.opt',
         {
           type: 'button',
-          style: { background: ['#0f6f69', '#4d57b8', '#a8541f', '#7c3c8e'][j], color: '#fff', 'min-height': '62px', 'font-weight': 600 },
+          style: { background: ['#0f6f69', '#4d57b8', '#a8541f', '#7c3c8e', '#4a6b1f'][j], color: '#fff', 'min-height': '62px', 'font-weight': 600 },
           onclick: () => answer(j, x),
         },
         h('i'),
@@ -100,7 +121,7 @@ export function start(ctx) {
     const c = h(
       'div',
       { style: { width: 'min(100%,720px)', margin: '0 auto', display: 'grid', gap: '14px' } },
-      h('p', { style: { color: 'var(--bone2)', 'font-weight': 600 } }, `Question ${n + 1} of ${keys.length}, ${M.title}`),
+      h('p', { style: { color: 'var(--bone2)', 'font-weight': 600 } }, `Question ${n + 1} of ${keys.length}, ${M?.title || 'from your tutor'}`),
       T(q.q, 'h2'),
       bar,
       h('div', { style: { display: 'grid', gap: '10px', 'grid-template-columns': innerWidth > 700 ? '1fr 1fr' : '1fr' } }, bs),
@@ -136,7 +157,7 @@ export function start(ctx) {
         score += mine.pts;
       } else {
         streak = 0;
-        ctx.miss(q.q, `${q.right}. ${q.why}`, q.mod);
+        ctx.miss(q.q, `${q.right}. ${q.why}`.trim(), q.mod);
       }
     },
     reveal = () => {

@@ -42,6 +42,12 @@ Thyroid hormone tells both hypothalamus and pituitary to calm down. If the thyro
 - Typical concentration: a pinch of salt in a swimming pool
 + A tumour that changes ring size
 If the pituitary makes too much growth hormone in childhood, the result is gigantism. After the growth plates close, bones cannot lengthen, but hands, feet and jaw thicken: [[acromegaly]]. People notice that rings and shoes no longer fit.
+& The message that needed no nerve | London, England, 16 January 1902
+When acid food leaves the stomach, the pancreas pours out its juice. How does it know? Everybody was sure that nerves carried the news. William Bayliss and Ernest Starling took a loop of gut in an anaesthetised dog and cut every nerve to it. Only its blood vessels were left. They put acid into the loop, and the pancreas answered as before.
+“Then it must be a chemical reflex,” said Starling. They scraped the lining from a piece of gut, ground it up with sand and acid, filtered it and injected it into a vein. Soon the pancreas began to flow.
+! The gut had sent a letter through the blood. They called it **secretin**. Three years later Starling found a name for all such messengers: **hormones**.
+: J Physiol, 2004 | https://pmc.ncbi.nlm.nih.gov/articles/PMC1665254
+: J Physiol, 1902 | https://doi.org/10.1113/jphysiol.1902.sp000920
 x “The pituitary is the master gland”
 It is more of a manager. The hypothalamus gives the orders, and the glands themselves talk back.
 ^ Water-loving and fat-loving hormones
@@ -149,6 +155,12 @@ x “Insulin raises blood sugar”
 Insulin lowers it. It is the only major hormone that does so directly. The others, glucagon, adrenaline, cortisol and growth hormone, push it up. That tells you what evolution feared more: starving.
 ^ Why so much urine?
 The kidney can reclaim glucose only up to a point, about 10 mmol/L in the blood. Above that, sugar spills into the urine and drags water with it. Hence the old name: diabetes means “a siphon”, and mellitus means “sweet as honey”.
+# Where does the sugar in a soft drink go?
+A can of soft drink holds 35 g of sugar. You have 5 litres of blood with 5 mmol of glucose in each. One mmol of glucose weighs 0.18 g. Count all the sugar as glucose. How much is in your blood before you drink, and what would happen if the whole can stayed there?
+1. In the blood: 5 L × 5 mmol = 25 mmol, and 25 × 0.18 = **4.5 g**. That is one teaspoon.
+2. The can holds 35 ÷ 4.5 = almost **8 times** as much.
+3. If all of it stayed in the blood, the level would rise from 5 to about 5 + 35 ÷ 0.18 ÷ 5 = **44 mmol/L**.
+= In a healthy person it hardly passes 8, because insulin sends the sugar into liver and muscle as fast as the gut delivers it. In someone without insulin it has nowhere to go.
 ? A man with type 1 diabetes injects insulin and then skips lunch. He sweats and becomes confused. What does he need?
 = Sugar, straight away
 - More insulin

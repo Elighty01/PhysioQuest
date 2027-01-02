@@ -50,6 +50,7 @@ The makers of the atlases named above have not endorsed this app. If you share o
 | three.js r170 | MIT | `vendor/three/` |
 | meshoptimizer decoder | MIT | `vendor/meshopt_decoder.module.js` (`meshoptimizer-LICENSE.txt`) |
 | PeerJS | MIT | `vendor/peerjs.min.js` (`peerjs-LICENSE.txt`) |
+| [Opus](https://opus-codec.org) 1.5.2, the voice codec for calls through the class server, © Xiph.Org, Skype Limited and others | BSD 3-clause | `vendor/voice/` (`LICENSE.txt`) |
 | fflate | MIT | `vendor/fflate.module.js` (`fflate-LICENSE.txt`) |
 | pdf.js 4.10 (Mozilla), unchanged | Apache-2.0 | `vendor/pdfjs/` (`LICENSE.txt`); loaded only when somebody shows a PDF |
 

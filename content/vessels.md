@@ -94,10 +94,22 @@ The baroreflex is fast, but it gets used to things. For the long run the kidneys
 - Kidneys and brain hold flow steady between: about 60 and 150 mean
 + The silent one
 High blood pressure rarely hurts. It quietly stiffens arteries, thickens the heart and wears out the kidneys, eyes and brain. About one adult in three has it, and nearly half do not know. The test takes a minute and costs almost nothing.
+& Normal for a man of his age | Washington, United States, 1941 to 1945
+In 1941 the blood pressure of President Franklin Roosevelt was 188/105. His doctor, a specialist for ear, nose and throat, called it no more than normal for his age. Three years later the President was short of breath and his lips were slightly blue. A heart specialist, Howard Bruenn, found an enlarged, failing heart. There was no good medicine for it. He could offer digitalis and less salt.
+On 12 April 1945, while he sat for a portrait, Roosevelt complained of a terrific headache and collapsed. Bruenn measured **300/190**. A few hours later the President was dead from bleeding in the brain.
+! For years the pressure had hurt nothing that he could feel, while it strained his heart and his arteries. Soon afterwards America began to follow the people of one small town, Framingham, to learn where heart disease comes from. Today such a pressure is found in a minute and treated with tablets.
+: Lancet, 2014 | https://pmc.ncbi.nlm.nih.gov/articles/PMC4159698
+: J Med Ethics Hist Med, 2023 | https://doi.org/10.18502/jmehm.v16i9.14304
 x “A tense person has high blood pressure”
 Hypertension does not mean too much tension in the mind. Calm people have it and nervous people may not. The only way to know is to measure.
 ^ How the cuff works
 Pump the cuff until it shuts the artery: silence. Let it down until blood just spurts through at the peak of each beat. The first tapping sound marks systolic pressure. Go on until the artery stays open all the time and the sound disappears: diastolic pressure. These are the Korotkoff sounds.
+# Why the pressure lies when somebody bleeds
+A healthy man has a blood pressure of 120/75 and his heart pumps 5 litres a minute. He loses a litre of blood, and his heart manages only 3.5. His pressure is now 110/80. How hard are his arterioles working?
+1. Mean pressure before: 75 + (120 − 75) ÷ 3 = **90 mmHg**. Resistance: 90 ÷ 5 = **18**.
+2. Mean pressure after: 80 + (110 − 80) ÷ 3 = **90 mmHg**. It has not changed at all.
+3. Resistance after: 90 ÷ 3.5 = **26**. His vessels are almost half as tight again.
+= The mean pressure looks fine although he has lost a fifth of his blood. What gives him away is a fast pulse, cold hands, and the small gap between the two numbers: 30 instead of 45. Do not wait for the pressure to fall.
 ?num Blood pressure is 120/90. What is the mean arterial pressure? | 100 | 1 | mmHg
 : Pulse pressure is 30, a third of that is 10, and 90 + 10 = 100.
 ? You press gently on the carotid sinus of a person with a racing heart, and it slows. Why?

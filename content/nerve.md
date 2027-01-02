@@ -91,6 +91,12 @@ x “The pump makes the cell negative”
 The pump builds the gradients. The voltage itself comes mostly from potassium leaking out. Stop the pump and the voltage fades slowly, over many minutes, not at once.
 ^ The Nernst equation, in one line
 At body temperature: E = 61 × log(outside ÷ inside), for an ion with one positive charge. For potassium: 61 × log(4 ÷ 140) ≈ −94 mV. For sodium: 61 × log(142 ÷ 14) ≈ +61 mV. The Goldman equation does the same for several ions at once, each weighted by how leaky the membrane is to it.
+# Three millimoles from danger
+Work out the balance point for potassium at a healthy level of 4 mmol/L, and again when failing kidneys have let it rise to 7. Inside the cell it is 140 both times. Use E = 61 × log₁₀(out ÷ in).
+1. Healthy: 4 ÷ 140 = 0.0286, and its logarithm is −1.54. E = 61 × (−1.54) = **−94 mV**.
+2. Raised: 7 ÷ 140 = 0.05, and its logarithm is −1.30. E = 61 × (−1.30) = **−79 mV**.
+3. The resting potential follows potassium, so the cell ends up almost 15 mV closer to threshold.
+= Three millimoles more in a litre, and every nerve and heart cell is on edge. Their sodium channels then no longer recover fully, and the heart beats slower and weaker until it may stop. This is why a potassium of 7 is an emergency.
 ?num Use E = 61 × log₁₀(out ÷ in). Potassium is 10 outside and 100 inside. What is E, in mV? | -61 | 1 | mV
 : log₁₀(0.1) is −1, so E = −61 mV. A tenfold difference is worth 61 mV.
 ?tf At rest, a nerve membrane is far more leaky to potassium than to sodium. | true
@@ -195,6 +201,12 @@ The signal must end. An enzyme may break the transmitter down, as **acetylcholin
 - Serotonin: mood, sleep, gut
 + When the enzyme is poisoned
 Some insecticides (organophosphates) block acetylcholinesterase. Acetylcholine builds up, and everything it controls goes into overdrive: tiny pupils, drooling, a slow heart, wet lungs, twitching and then paralysis. Atropine blocks some of the receptors and pralidoxime can rescue the enzyme.
+& The dream that came twice | Graz, Austria, 1920
+Does a nerve pass on its message by electricity or by a chemical? In the night before Easter Sunday, Otto Loewi dreamt of an experiment that would decide it. He scribbled it on a slip of paper and fell asleep again. In the morning he could not read his own writing.
+The next night, at three o’clock, the idea came back. This time he got up at once and went to the laboratory. He set two beating frog hearts in salt water and stimulated the vagus nerve of the first. It slowed down. Then he gave its fluid to the second heart, which had no nerve at all. **It slowed down too.**
+! Something had gone from the nerve into the water. Loewi called it “vagus stuff”. It was **acetylcholine**, the first transmitter ever found, and the one that works between your own nerves and muscles. In 1936 he shared the Nobel Prize.
+: Singapore Med J, 2014 | https://pmc.ncbi.nlm.nih.gov/articles/PMC4291908
+: Pflugers Arch, 2021 | https://doi.org/10.1007/s00424-021-02580-9
 x “A transmitter is excitatory or inhibitory”
 The receptor decides. Acetylcholine makes skeletal muscle contract and makes the heart slow down, because the receptors are different.
 ^ Adding up: space and time

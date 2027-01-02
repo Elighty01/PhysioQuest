@@ -40,6 +40,11 @@ Shade, a fan, water, a blanket. The hypothalamus makes you **want** them. No ref
 - Danger for the brain: above 40–41 °C
 + Heat exhaustion or heat stroke?
 In heat exhaustion a person is pale, sweaty, dizzy and thirsty, but clear in the head. Shade and drinks help. In [[heat stroke]] the core is above 40 °C and the brain is affected: confusion, a staggering walk, a fit. That is an emergency. Cool the person at once with water and air, before anything else.
+& Nobody is dead until warm and dead | Narvik, Norway, 1999
+Anna Bågenholm, a young doctor, was skiing with two colleagues when she fell head first through the ice of a mountain stream. Her friends could not pull her out. She found a pocket of air and held on for forty minutes. Then she went still. After **80 minutes** she was cut free. She had no pulse and did not breathe.
+They pressed on her chest all the way to the hospital in Tromsø. There her temperature was **13.7 °C**. The doctors led her blood through a machine that warmed it, and her heart began to beat again. She woke up ten days later. She recovered almost completely, and works as a radiologist.
+! Cold stops the heart, but it also turns the brain down to a very small flame that needs hardly any oxygen. She had cooled **before** her heart stopped, and that saved her. So a person taken out of icy water is not given up until they have been warmed.
+: Lancet, 2000 | https://doi.org/10.1016/S0140-6736(00)01021-7
 x “Alcohol warms you”
 It opens the vessels of the skin, so you **feel** warm while your core loses heat faster. Many people who freeze to death have been drinking.
 ^ Getting used to heat
@@ -97,6 +102,12 @@ x “Lactate is a waste product that burns your muscles”
 Lactate is fuel. The heart and other muscle fibres burn it, and the liver turns it back into glucose. The burning feeling comes from acid and other changes that arise at the same time.
 ^ What training changes
 After a few months the left ventricle holds more, so each beat pumps more, and resting heart rate falls. Muscle gains mitochondria and capillaries. Blood volume rises. VO₂max may grow by 15 to 20%. Take six weeks off, and much of it is gone.
+# Why the wall stands at thirty kilometres
+Running costs about 1 kcal for every kilogram and every kilometre. Musa weighs 70 kg and runs a marathon, 42 km. He starts with 450 g of glycogen, and a gram gives 4 kcal. At his speed 80% of the energy comes from sugar and the rest from fat. How far does his sugar take him?
+1. Each kilometre costs 70 × 1 = 70 kcal. From sugar: 70 × 0.8 = **56 kcal**.
+2. His stores hold 450 × 4 = **1,800 kcal**.
+3. 1,800 ÷ 56 = about **32 km**.
+= Ten kilometres too few. When the stores are empty he can only run as fast as fat allows, and his legs feel like concrete. Runners call it the wall. Starting a little slower spares sugar, and so does a sweet drink on the way.
 ?num Oxygen use is 3 L/min. Each litre of blood gives up 0.15 L of oxygen. What cardiac output is needed, in L/min? | 20 | 0.5 | L/min
 : Fick’s principle: 3 ÷ 0.15 = 20.
 ? What drives most of the rise in breathing at the very start of exercise?
@@ -149,6 +160,12 @@ x “There is less oxygen in mountain air because the percentage falls”
 It is still 21%. There is simply less air altogether.
 ^ Why diamox helps climbers
 Acetazolamide blocks carbonic anhydrase in the kidney, so bicarbonate is lost faster. The blood becomes a little more acid, breathing is freed, and you adapt a day or two sooner. It is the kidney’s own trick, speeded up.
+# Why climbers pant
+How much oxygen is there in the air sacs at 4,200 metres, where the air pressure is 450 mmHg? Use this sum: 0.21 × (air pressure − 47) − carbon dioxide ÷ 0.8. The 47 is water vapour. At sea level carbon dioxide is 40 mmHg.
+1. Sea level: 0.21 × (760 − 47) − 40 ÷ 0.8 = 150 − 50 = **100 mmHg**.
+2. Up high, breathing as usual: 0.21 × (450 − 47) − 40 ÷ 0.8 = 85 − 50 = **35 mmHg**. You would soon be unconscious.
+3. Now you breathe harder, and carbon dioxide falls to 25: 85 − 25 ÷ 0.8 = 85 − 31 = **54 mmHg**.
+= Panting does not make the air any richer. It clears out carbon dioxide, and that leaves room for oxygen. Those 19 mmHg are the difference between collapsing and walking on.
 ?num At altitude, air pressure is 447 mmHg. Inspired oxygen = 0.21 × (pressure − 47). What is it, in mmHg? | 84 | 1 | mmHg
 : 0.21 × 400 = 84, compared with 150 at sea level. The 47 is water vapour.
 ? A climber at 4,000 metres is confused and staggers. What is the most important step?

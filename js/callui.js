@@ -38,20 +38,31 @@ export function picture() {
   };
   return v;
 }
+/* and a still one, for those whose network lets no moving picture through */
+function still() {
+  const i = h('img.vid', { alt: '' });
+  i.put = u => {
+    i.classList.toggle('on', !!u);
+    if (u && i.src !== u) i.src = u;
+  };
+  return i;
+}
 /* one person: face or camera, name, and whether the microphone is on */
 function tile(onclick) {
   const vid = picture(),
+    pic = still(),
     fc = h('span.tf'),
     nm = h('span.tn'),
     mk = h('span.tm'),
     hd = h('span.th'),
-    el = h('button.ptile', { type: 'button', onclick: () => p && onclick(p) }, fc, vid, mk, hd, nm);
+    el = h('button.ptile', { type: 'button', onclick: () => p && onclick(p) }, fc, pic, vid, mk, hd, nm);
   let key = '',
     p = null;
   return {
     el,
-    draw(q, track) {
+    draw(q, track, shot) {
       p = q;
+      pic.put(!track && shot);
       const cl = p.p.cl || {},
         on = !!cl.a && mayTalk(p),
         talk = on && !!p.p.tk,
@@ -83,7 +94,7 @@ function look() {
   const C = call.now;
   if (!C) return;
   const few = +!!(view.big && !['screen', 'board'].includes(view.big)) + +view.pip;
-  C.look({ n: view.strip ? (C.R.hub ? (K.isPhone() ? 6 : 9) : 4) : few, big: view.big, sh: view.stage && view.big !== 'board' });
+  C.look({ n: view.strip ? 9 : few, big: view.big, sh: view.stage && view.big !== 'board' });
 }
 
 /* ---------- the faces on the class page ---------- */
@@ -115,7 +126,7 @@ export function callStrip(onpick) {
       const c = p.p.cl.c;
       let t = T.get(c);
       if (!t) T.set(c, (t = tile(q => (q.p.cl?.v && !q.me ? onpick(q.p.cl.c) : person(q)))));
-      t.draw(p, C.video(c));
+      t.draw(p, C.video(c), !!p.p.cl.v && C.still(c));
       els.push(t.el);
     }
     for (const c of T.keys())
@@ -147,10 +158,11 @@ export function callStrip(onpick) {
 /* ---------- on the stage: one picture large, or the speaker small in the corner ---------- */
 export function callView(st, stage, bv) {
   const vid = picture(),
+    shot = still(),
     fc = h('span.tf'),
     nm = h('span.bn'),
     tools = h('div.bt'),
-    el = h('div.bigview', { hidden: true }, fc, vid, bv.leaf, nm, tools),
+    el = h('div.bigview', { hidden: true }, fc, shot, vid, bv.leaf, nm, tools),
     pip = tile(p => pick(p.p.cl.c)),
     note = h('div.shownote', { hidden: true }),
     B = bv.board;
@@ -215,7 +227,9 @@ export function callView(st, stage, bv) {
       if (!w) stage.kick();
       bv.draw();
     }
-    vid.put(!p ? null : w === 'screen' ? sc.track : C.video(w));
+    const film = !p ? null : w === 'screen' ? sc.track : C.video(w);
+    vid.put(film);
+    shot.put(p && !film && (w === 'screen' ? sc.still : C.still(w)));
     const d = JSON.stringify([w, p && name(p), p?.p.a, full, net.room?.isHost, star, lead, now?.n, now?.of]);
     if (d !== drawn) {
       drawn = d;
@@ -263,7 +277,7 @@ export function callView(st, stage, bv) {
       look();
     }
     pip.el.hidden = !m;
-    if (m) pip.draw(m, C.video(m.p.cl.c));
+    if (m) pip.draw(m, C.video(m.p.cl.c), C.still(m.p.cl.c));
     else pip.draw({ p: {} }, null);
   };
   st.append(el, pip.el, note);
@@ -410,7 +424,7 @@ function linkSheet() {
       'div.stack',
       h(
         'p',
-        'Large class, or a network that blocks calls? Open a meeting in Zoom or Google Meet and paste its link here. Everyone in the room gets a button to join it.',
+        'Would you rather meet in Zoom or Google Meet? Open a meeting there and paste its link here. Everyone in the room gets a button to join it.',
       ),
       i,
       msg,
@@ -602,7 +616,7 @@ export function joinSheet() {
       h(
         'p.muted',
         `Voice needs about ${DATA.voice} MB an hour, a camera about ${DATA.video} MB more. `,
-        R.hub && 'Your device sends that to every person in the call, so Wi-Fi is best. ',
+        R.hub && !(R.line?.can >= 3) && 'Your device sends that to every person in the call, so Wi-Fi is best. ',
         'PhysioQuest does not record calls.',
       ),
     ),
@@ -701,13 +715,27 @@ export function people() {
     const s = rules(),
       lead = R.isHost,
       l = [...R.list()].sort((a, b) => !!b.p.cl - !!a.p.cl || +isHost(b) - +isHost(a) || !!b.p.hand - !!a.p.hand || (a.p.j || 0) - (b.p.j || 0)),
-      k = JSON.stringify([lead, s.q, s.sp, s.out, l.map(p => [p.id, p.p.n, p.p.a, p.p.cl, !!p.p.hand, p.p.tk])]);
+      k = JSON.stringify([lead, s.q, s.sp, s.out, !!s.lk, l.map(p => [p.id, p.p.n, p.p.a, p.p.cl, !!p.p.hand, p.p.tk])]);
     if (k === key) return;
     key = k;
     put(
       top,
       lead && s.on && chip('Only I speak', !!s.q, () => K.only(!s.q), 'mic'),
       lead && s.on && !s.q && chip('Mute everyone', false, () => K.hush('all'), 'micoff'),
+      lead &&
+        chip(
+          s.lk ? 'The door is closed' : 'Close the door',
+          !!s.lk,
+          () =>
+            K.setRules({
+              lk: s.lk
+                ? null
+                : R.list()
+                    .map(p => p.p.id)
+                    .filter(Boolean),
+            }),
+          'out',
+        ),
     );
     put(
       list,
