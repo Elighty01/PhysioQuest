@@ -657,6 +657,8 @@ class PeerRoom extends Room {
   refuse(c, w = 'out') {
     if (c.out) return;
     c.out = true;
+    const l = this.people.get(c.peer)?.p.l; // the way through the servers ends too
+    if (w === 'out' && typeof l === 'string') this.line?.rule({ own: (this.own ||= crypto.randomUUID()), out: [l] });
     c.send({ k: 'out', w });
     setTimeout(() => {
       this.heard.delete(c.peer);
